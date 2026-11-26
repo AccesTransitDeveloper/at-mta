@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Accessible Transit — Sentry Sandbox Integration Questions</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #edf1f5; color: #182635; font: 14px/1.48 Arial, sans-serif; }
+    main { max-width: 900px; margin: 28px auto; }
+    .page { background: white; padding: 40px 46px; margin-bottom: 24px; }
+    .eyebrow { font-size: 11px; color: #43617e; text-transform: uppercase; letter-spacing: 1px; font-weight: bold; }
+    h1 { font-size: 27px; line-height: 1.2; margin: 10px 0 12px; color: #132f4c; }
+    h2 { font-size: 17px; line-height: 1.3; margin: 22px 0 8px; color: #132f4c; }
+    p { margin: 8px 0; }
+    .meta { font-size: 12px; color: #46586b; border-bottom: 1px solid #cdd7e0; padding-bottom: 14px; }
+    .notice { border-left: 3px solid #ad6c16; background: #fff8e9; padding: 10px 13px; margin: 14px 0; }
+    ul, ol { margin: 6px 0; padding-left: 21px; }
+    li { margin: 5px 0; }
+    code { font: 11px/1.4 "Courier New", monospace; overflow-wrap: anywhere; }
+    .request { display: block; background: #f1f5f8; padding: 7px 10px; margin: 5px 0; }
+    table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 11.5px; }
+    th { text-align: left; background: #eaf0f6; color: #193957; }
+    td, th { border: 1px solid #cbd6e0; padding: 7px 8px; vertical-align: top; }
+    th:nth-child(1) { width: 33%; } th:nth-child(2) { width: 42%; }
+    .small { font-size: 11px; color: #4b5e70; }
+    .footer { border-top: 1px solid #cdd7e0; margin-top: 20px; padding-top: 9px; font-size: 10px; color: #516578; }
+    a { color: #235b8a; overflow-wrap: anywhere; }
+    @page { size: A4; margin: 15mm; }
+    @media print {
+      body { background: white; font-size: 9.5pt; line-height: 1.28; }
+      main { margin: 0; max-width: none; }
+      .page { padding: 0; margin: 0; }
+      .page + .page { break-before: page; }
+      h1 { font-size: 20pt; }
+      h2 { font-size: 12pt; margin-top: 13px; }
+      .meta { font-size: 9pt; }
+      table { font-size: 8.5pt; }
+      code { font-size: 8pt; }
+      .small { font-size: 8pt; }
+      .notice { padding: 8px 11px; margin: 10px 0; }
+      p { margin: 6px 0; }
+      li { margin: 3px 0; }
+      td, th { padding: 6px 8px; }
+      .meta { padding-bottom: 10px; }
+      .footer { margin-top: 12px; }
+      tr, .notice { break-inside: avoid; }
+      h2 { break-after: avoid; }
+      a { color: inherit; text-decoration: none; }
+    }
+    @media (max-width: 650px) {
+      main { margin: 0; } .page { padding: 24px 18px; } h1 { font-size: 23px; }
+      table { font-size: 10px; } td, th { padding: 6px; } code { font-size: 10px; }
+    }
+  </style>
+</head>
+<body><main>
+  <section class="page">
+    <div class="eyebrow">Accessible Transit · Integration coordination</div>
+    <h1>Sentry API 4.0<br>Sandbox Integration Questions</h1>
+    <div class="meta">
+      <strong>To:</strong> Sentry Integration Team &nbsp;|&nbsp;
+      <strong>Company:</strong> Accessible Transit (TP company ID 9)<br>
+      <strong>Environment:</strong> https://dsp-integration.test.sentryms.com/ &nbsp;|&nbsp;
+      <strong>Date:</strong> October 9, 2026
+    </div>
+    <p>Dear Sentry Integration Team,</p>
+    <p>We are preparing the six connections in your <em>Integration of Accessible Transit API 4.0</em>
+      checklist. We reviewed your published OpenAPI documents, currently version 4.10 with
+      REST paths under <code>v4.0</code>. Please help us resolve the access issue and clarify
+      the items below before joint sandbox testing.</p>
+    <div class="notice">
+      <strong>Current status:</strong> Our six JSON handlers are implemented and locally tested.
+      Manual HTTPS checks reached our handlers, but <strong>no Sentry-originated delivery has been
+      verified</strong>. Production has not been switched, and no test driver or vehicle profiles
+      have been created in Sentry. Test messages are isolated from live dispatch and commissions.
+    </div>
+
+    <h2>1. Priority: sandbox API authentication</h2>
+    <p>Using HTTP Basic Authentication, both read-only requests returned <strong>401 Unauthorized</strong>:</p>
+    <code class="request">GET /rest/transportation_provider_facade/v4.0/vehicles.json</code>
+    <code class="request">GET /rest/transportation_provider_facade/v4.0/drivers.json</code>
+    <ol>
+      <li>Is API access enabled for Accessible Transit, TP company ID 9, in this sandbox?</li>
+      <li>Are API credentials different from the web portal login? Please confirm the correct
+        account type, permissions, and any required headers or IP allowlisting.</li>
+      <li>If replacement credentials are needed, please provide them through an approved secure
+        channel—not in a shared spreadsheet or ordinary email.</li>
+    </ol>
+
+    <h2>2. Callback configuration and contract version</h2>
+    <p>Please confirm that version 4.10 is the applicable contract for this API 4.0 checklist
+      and that these custom callback paths are acceptable:</p>
+    <table>
+      <thead><tr><th>Checklist item</th><th>Proposed AT method and path</th><th>Contract / result</th></tr></thead>
+      <tbody>
+        <tr><td>Vehicle Location Service URL</td><td><code>GET /api/sentry/v4/vehicle-location</code></td><td>GPS object by license plate</td></tr>
+        <tr><td>Trips Receiver Service URL</td><td><code>POST /api/sentry/v4/trips</code></td><td>Trip array; HTTP 207</td></tr>
+        <tr><td>Fleet Locations URL</td><td><code>GET /api/sentry/v4/fleet-locations</code></td><td>Vehicle GPS array</td></tr>
+        <tr><td>Send Driver Credentials</td><td><code>POST /api/sentry/v4/driver-credentials</code></td><td>Credential-status notice; HTTP 200</td></tr>
+        <tr><td>Send Vehicle Credentials</td><td><code>POST /api/sentry/v4/vehicle-credentials</code></td><td>Credential-status notice; HTTP 200</td></tr>
+        <tr><td>Driver Work shifts</td><td><code>GET /api/sentry/v4/work-shifts</code></td><td>Explicit work-shift array</td></tr>
+      </tbody>
+    </table>
+    <p class="small">These paths are not registered in Sentry yet. The HTTPS callback host will
+      be agreed separately. They are JSON v4 handlers, not legacy Transintel XML services.</p>
+    <ul>
+      <li>Who should register these URLs in the test company profile: your team or ours?</li>
+      <li>Your callback documents request authorization in the URL. We support an
+        <code>api_key</code> query parameter; can Sentry instead send a secret header?
+        Please confirm the supported secure configuration and rotation process.</li>
+    </ul>
+    <div class="footer">Accessible Transit · Sandbox clarification request · No passwords, API keys, or passenger information included</div>
+  </section>
+
+  <section class="page">
+    <div class="eyebrow">Questions for joint validation</div>
+
+    <h2>3. Trip delivery, acknowledgements, and retries</h2>
+    <ul>
+      <li>Our receiver returns HTTP 207 and <code>trip_processing_status_id = 0</code>
+        after durable storage. We understand this means <strong>Processed, not Accepted</strong>.
+        Please confirm whether it stops retries for that revision while subsequent changes
+        are still delivered.</li>
+      <li>What are your callback timeout, retry intervals, backoff, and retention period?
+        How are partial failures, HTTP 500, 413, and temporary unavailability handled?</li>
+      <li>What are the maximum batch size, body size, and expected request frequency?
+        Our current local limits are 500 trips per batch and 1 MiB per JSON body;
+        these limits have not been agreed with Sentry.</li>
+    </ul>
+
+    <h2>4. Identifiers, updates, dispatcher actions, and MTA pricing</h2>
+    <ul>
+      <li>Which identifiers remain stable after price adjustments, schedule changes,
+        rerouting, or a trip copy? Is <code>last_modified_at</code> guaranteed to increase
+        for every new revision, including its timestamp precision?</li>
+      <li>Please confirm the permitted API actions and restrictions for accepting/rejecting
+        a trip, assigning or replacing a driver, cancelling, and changing status.
+        How should we determine that a marketplace/rerouted trip is no longer ours to serve?</li>
+      <li>For MTA trips, please clarify the relationship, currency units, and reporting rules
+        for <code>collected_fare</code>, copay, and trip price, including zero, null, and missing
+        values. Please confirm the vehicle/driver approval and timestamp prerequisites
+        for each lifecycle transition in your checklist.</li>
+    </ul>
+
+    <h2>5. GPS and work-shift behaviour</h2>
+    <ul>
+      <li>Your GPS contract prefers data no older than 30 seconds. How does Sentry handle
+        older timestamps, a known vehicle with <code>location: null</code>, and HTTP 404
+        for an unknown plate? We never replace an old GPS timestamp with the current time.</li>
+      <li>What GPS and shift polling intervals and query windows will Sentry use?
+        Please confirm REST rate limits, callback frequency limits, and any 429/Retry-After rules.</li>
+      <li>We use the documented inclusive shift-overlap rule:
+        <code>end_timestamp ≥ end_timestamp_min</code> and
+        <code>start_timestamp ≤ start_timestamp_max</code>.
+        For an active shift, what should <code>end_timestamp</code> represent?
+        Please clarify overnight/DST handling and allowed <code>routing_criterion</code> values.</li>
+    </ul>
+
+    <h2>6. Driver/vehicle credentials and sandbox fixtures</h2>
+    <ul>
+      <li>We understand both “Send Credentials” services are notices
+        <strong>from Sentry to AT</strong>, not password exchange or document-upload endpoints.
+        Are notices full snapshots or partial updates? How should we handle out-of-order
+        deliveries when no revision field is supplied?</li>
+      <li>Can your team provide approved synthetic driver/vehicle records with Sentry IDs,
+        or minimal valid creation examples? Can synthetic credentials be approved for MTA
+        testing without real personal information or real identity documents?</li>
+    </ul>
+
+    <h2>7. Joint test session and acceptance criteria</h2>
+    <p>Please identify the integration contact and arrange sandbox deliveries covering
+      a new trip, duplicate delivery, price/schedule updates, cancellation, rerouting,
+      and driver/vehicle credential changes. Please confirm who will sign off the six
+      connections, which additional regular/MTA checklist tests are mandatory,
+      and the separate approval process for any future production switch.</p>
+    <p>For each item above, please reply with the applicable rule, configuration instruction,
+      or sanitized JSON example. Our immediate priority is restoring sandbox API access.</p>
+    <p>Thank you,<br><strong>Accessible Transit Integration Team</strong></p>
+    <p class="small">Reference: <a href="https://dsp-integration.test.sentryms.com/documentation/api-v4">
+      https://dsp-integration.test.sentryms.com/documentation/api-v4</a></p>
+    <div class="footer">Sandbox only · Manual handler checks are not Sentry certification · Production remains unchanged</div>
+  </section>
+</main></body>
+</html>

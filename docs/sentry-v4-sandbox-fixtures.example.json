@@ -1,0 +1,40 @@
+{
+  "sandbox_only": true,
+  "bindings": [
+    {
+      "driver_id": 1001,
+      "vehicle_id": 2001,
+      "license_plate_number": "TEST-ONLY-1"
+    }
+  ],
+  "fleet": [
+    {
+      "license_plate_number": "TEST-ONLY-1",
+      "driver_license_number": "TEST-DMV-1",
+      "location": {
+        "lat": 40.7128,
+        "lng": -74.006,
+        "timestamp": "2026-10-01T12:00:00-04:00",
+        "address": "Synthetic test location"
+      },
+      "vehicle_status_id": 1,
+      "expected_availability": null
+    },
+    {
+      "license_plate_number": "TEST-ONLY-2",
+      "driver_license_number": null,
+      "location": null,
+      "vehicle_status_id": 0
+    }
+  ],
+  "shifts": [
+    {
+      "driver": { "id": 1001 },
+      "vehicle": { "id": 2001 },
+      "start_location": { "lat": 40.7128, "lng": -74.006 },
+      "start_timestamp": "2026-10-01T08:00:00-04:00",
+      "end_timestamp": "2026-10-01T17:00:00-04:00",
+      "routing_criterion": "SyntheticSandbox"
+    }
+  ]
+}

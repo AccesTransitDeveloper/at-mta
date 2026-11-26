@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Accessible Transit — Broker Driver App and GPS Integration Request</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#edf1f5;color:#182635;font:14px/1.45 Arial,sans-serif}
+main{max-width:900px;margin:28px auto}
+.page{background:white;padding:40px 46px;margin-bottom:24px}
+.eyebrow{font-size:11px;color:#43617e;text-transform:uppercase;letter-spacing:1px;font-weight:bold}
+h1{font-size:27px;line-height:1.2;margin:10px 0 12px;color:#132f4c}
+h2{font-size:17px;line-height:1.3;margin:20px 0 7px;color:#132f4c}
+p{margin:8px 0}
+.meta{font-size:12px;color:#46586b;border-bottom:1px solid #cdd7e0;padding-bottom:12px}
+.notice{border-left:3px solid #235b8a;background:#eff5fa;padding:10px 13px;margin:12px 0}
+ul,ol{margin:6px 0;padding-left:21px}li{margin:5px 0}
+table{border-collapse:collapse;width:100%;margin:10px 0;font-size:11.5px}
+td,th{border:1px solid #cbd6e0;padding:7px 8px;vertical-align:top}
+th{text-align:left;background:#eaf0f6;color:#193957}
+code,pre{font:11px/1.4 "Courier New",monospace}
+pre{background:#f1f5f8;padding:12px;white-space:pre-wrap;overflow-wrap:anywhere}
+.small{font-size:11px;color:#4b5e70}
+.footer{border-top:1px solid #cdd7e0;margin-top:16px;padding-top:8px;font-size:10px;color:#516578}
+@page{size:A4;margin:15mm}
+@media print{
+ body{background:white;font-size:9.5pt;line-height:1.28}
+ main{margin:0;max-width:none}.page{padding:0;margin:0}.page+.page{break-before:page}
+ h1{font-size:20pt}h2{font-size:12pt;margin-top:13px;break-after:avoid}
+ .meta{font-size:9pt}p{margin:6px 0}li{margin:3px 0}
+ table{font-size:8.5pt}td,th{padding:6px 8px}
+ code,pre{font-size:8pt}.small{font-size:8pt}
+ tr,.notice,pre{break-inside:avoid}.notice{margin:9px 0;padding:8px 11px}
+}
+@media(max-width:650px){main{margin:0}.page{padding:24px 18px}h1{font-size:23px}}
+</style>
+</head>
+<body><main>
+<section class="page">
+<div class="eyebrow">Accessible Transit · General broker integration request</div>
+<h1>Driver App, GPS Tracking<br>and Dispatch Integration</h1>
+<div class="meta"><strong>To:</strong> Broker / Transportation Network Integration Team<br>
+<strong>From:</strong> Accessible Transit &nbsp;|&nbsp; <strong>Date:</strong> October 11, 2026<br>
+<strong>Purpose:</strong> Technical discovery and approval of a third-party driver application</div>
+<p>Dear Integration Team,</p>
+<p>Accessible Transit operates a dispatch platform and its own driver application.
+We would like our drivers to use our application while your organization continues to see
+the assigned driver, vehicle, trip progress, and current GPS location in your existing
+portal or monitoring system.</p>
+<div class="notice"><strong>Main question:</strong> Can you approve our driver application
+as the source of driver location and trip-status data, instead of requiring drivers to use
+your application for these functions? If your application remains mandatory, please explain
+which functions cannot be replaced and whether both applications may operate together.</div>
+<p>This is a proposed integration, not a claim that your platform already supports these
+capabilities or that our application is certified by your organization.</p>
+
+<h2>1. Proposed practical architecture</h2>
+<p><strong>Our driver app → Our dispatch backend → Your broker service → Your existing dashboard</strong></p>
+<ul>
+<li>The app authenticates the driver with our system and sends actual GPS measurements,
+measurement time, and permitted trip events to our backend.</li>
+<li>Our backend validates identity, maps your driver/vehicle/trip IDs to ours, and exchanges
+only authorized data with your service. Broker credentials remain server-side, not in the app.</li>
+<li>Your system receives or retrieves the data and displays it in the same monitoring
+workflow your dispatchers use today.</li>
+</ul>
+<p>Please identify the integration method you support:</p>
+<table>
+<thead><tr><th>Method</th><th>How it would work</th><th>Please confirm</th></tr></thead>
+<tbody>
+<tr><td>Provider pushes to broker API</td><td>Our backend sends GPS and trip events to your endpoints.</td><td>Endpoints, payloads, authorization, and rate limits</td></tr>
+<tr><td>Broker pulls provider API</td><td>Your service requests vehicle or fleet locations from our backend.</td><td>Required callback contract, query fields, and polling interval</td></tr>
+<tr><td>SDK / approved embedded component</td><td>Your approved component is integrated into our driver app, if available.</td><td>iOS/Android support, certification, licensing, and restrictions</td></tr>
+</tbody>
+</table>
+<p class="small">These are alternative designs to agree with your team. We are not asking to
+scrape your portal, bypass permissions, or forward our drivers’ login tokens to your service.</p>
+
+<h2>2. Approval, API access, and identity mapping</h2>
+<ul>
+<li>Do you offer a third-party/provider integration program? What agreement, certification,
+account permissions, or costs apply?</li>
+<li>Please provide current Swagger/OpenAPI documentation, sandbox and production base URLs,
+and the supported authorization method. Are IP allowlisting, mTLS, token scopes,
+webhook signatures, or credential rotation required?</li>
+<li>How are provider, driver, vehicle, and trip IDs issued and matched? Which are permanent?
+How do we handle plate changes, reassignment, duplicate identities, or one driver serving
+multiple brokers? Are approved driver/vehicle credentials required before tracking starts?</li>
+</ul>
+<div class="footer">Reusable request for any broker · Proposed architecture, subject to broker approval · No credentials or real passenger data</div>
+</section>
+
+<section class="page">
+<div class="eyebrow">Data contracts and operating rules</div>
+<h2>3. Live GPS requirements and dashboard visibility</h2>
+<ul>
+<li>What location fields are required: driver ID, vehicle ID, trip ID, latitude/longitude,
+GPS measurement time, accuracy, heading, speed, or availability?</li>
+<li>How often must updates arrive, and what maximum location age is acceptable?
+Are requirements different when online, travelling to pickup, transporting a passenger,
+waiting, or off duty? Confirm timestamp format, timezone, precision, and units.</li>
+<li>Should we report the entire approved fleet or only drivers assigned to your trips?
+What happens to tracking after cancellation, reassignment, completion, or logout?</li>
+<li>How does your dashboard display stale, inaccurate, missing, or delayed GPS?
+Do you provide an acknowledgement or diagnostics proving that a particular update was
+accepted and shown against the correct driver and trip?</li>
+<li>Are geofences, arrival verification, device integrity checks, background tracking,
+or specific mobile permissions mandatory? Is phone GPS acceptable without separate hardware?</li>
+</ul>
+<p><strong>Illustrative message only:</strong> Please supply your actual field names and schema.
+All identifiers and coordinates below are synthetic examples.</p>
+<pre>{
+  "provider_driver_id": "AT-DRIVER-DEMO-01",
+  "broker_driver_id": "BROKER-DRIVER-DEMO-01",
+  "broker_vehicle_id": "BROKER-VEHICLE-DEMO-01",
+  "broker_trip_id": "BROKER-TRIP-DEMO-01",
+  "latitude": 40.7500, "longitude": -73.9900,
+  "accuracy_m": 12,
+  "captured_at": "2026-10-11T14:30:00Z",
+  "received_at": "2026-10-11T14:30:02Z",
+  "sequence": 12345
+}</pre>
+<p class="small">The GPS measurement time must remain the original captured time. Offline or old
+positions must never be presented as new measurements by replacing their timestamps.</p>
+
+<h2>4. Trips, participants, and permitted dispatcher actions</h2>
+<ul>
+<li>How do we obtain a filtered trip list and a trip by permanent ID? Please describe
+pagination, date/status filters, incremental changes, route/stops, pickup windows,
+assigned driver, vehicle, trip status, fare, and copay fields.</li>
+<li>Which driver/client identifiers, names, and phone numbers may we receive and use?
+Is masked calling required? Please specify permitted access and retention rather than
+assuming every participant field is available.</li>
+<li>May our dispatchers assign or replace a driver, confirm/accept, reject, cancel, or
+update trip status? For each action, provide the endpoint, permissions, preconditions,
+allowed transitions, and any action that must remain in your portal.</li>
+<li>Which events must our app report—for example en route, arrived, passenger onboard,
+drop-off, completed, or no-show? Please provide your exact codes, timestamp/GPS requirements,
+and whether a dispatcher may submit or correct an event on a driver’s behalf.</li>
+</ul>
+
+<h2>5. Availability and credential notifications</h2>
+<ul>
+<li>How should online/offline status, work shifts, capacity, vehicle accessibility, and
+expected availability be reported? Is “online” distinct from eligible and available
+to accept a trip?</li>
+<li>How are driver/vehicle approval, expiry, suspension, and MTA-specific eligibility
+communicated? Which system is authoritative, and how should we handle revocation
+while a trip is active?</li>
+</ul>
+<div class="footer">Requested broker-defined contracts · Status names and sample GPS fields are not universal API specifications</div>
+</section>
+
+<section class="page">
+<div class="eyebrow">Reliability, privacy, and joint acceptance</div>
+<h2>6. Updates, retries, and outage recovery</h2>
+<ul>
+<li>Do you send trip changes by webhook, streaming connection, or incremental polling?
+If polling, what cursor / “updated since” field should we use to avoid missing changes?</li>
+<li>What are your request and batch limits, callback timeout, retry schedule, and
+429/Retry-After rules? Which responses acknowledge storage versus acceptance to perform a trip?</li>
+<li>What idempotency keys, event IDs, sequence numbers, or revisions are available?
+Are duplicate or out-of-order deliveries possible? Are event messages full snapshots
+or partial changes?</li>
+<li>During mobile network loss, can we buffer GPS and trip events and replay them later?
+What maximum delay is allowed, and how should historical GPS be distinguished from
+the latest position? How do we reconcile after a restart or extended outage?</li>
+<li>How are cancellation, rerouting, ownership changes, and simultaneous dispatcher
+actions resolved so that the same trip is not assigned or accepted twice?</li>
+</ul>
+
+<h2>7. Security, driver consent, and data protection</h2>
+<ul>
+<li>What driver consent and notices are required? Is location collection permitted
+outside an active shift or your assigned trip, and how is tracking stopped or revoked?</li>
+<li>Which contractual or regulatory requirements apply to GPS and passenger information?
+Specify allowed uses, minimum necessary data, storage location, retention, deletion,
+subprocessors, and any required data-processing or healthcare-related agreement.</li>
+<li>Which audit logs are required for driver identity, location access, assignments,
+status changes, and dispatcher corrections? How should incidents and unauthorized
+access be reported?</li>
+</ul>
+<p>Our proposed security boundary keeps broker credentials on our backend, limits access
+by role and provider account, and uses authenticated encrypted transport. Final controls,
+consent flows, and retention rules must be agreed and verified before production.</p>
+
+<h2>8. Sandbox tests and proof of real integration</h2>
+<p>Please provide a technical contact, sandbox access, approved synthetic driver/vehicle
+IDs, sample trips, and a viewer/test account for your monitoring dashboard. We propose
+jointly verifying these cases:</p>
+<table>
+<thead><tr><th>Test</th><th>Required evidence / behaviour to agree</th></tr></thead>
+<tbody>
+<tr><td>Correct identity and live GPS</td><td>Your dashboard shows the correct driver, vehicle, and trip; measurement age and end-to-end delay are recorded.</td></tr>
+<tr><td>Trip lifecycle and dispatcher actions</td><td>Allowed actions work; unauthorized or invalid transitions fail clearly; changes agree in both systems.</td></tr>
+<tr><td>Reassignment / cancellation</td><td>Tracking and trip ownership move or stop correctly; no duplicate assignment.</td></tr>
+<tr><td>Offline / delayed / duplicate messages</td><td>No lost events, fabricated fresh locations, or duplicate acceptance; recovery is reconciled.</td></tr>
+<tr><td>Stale GPS / app backgrounded / approval revoked</td><td>Your required alerts, eligibility restrictions, and mobile behaviour are observed.</td></tr>
+</tbody>
+</table>
+<p>Successful HTTP responses alone do not prove that your dispatchers see the data.
+Please confirm dashboard visibility, expected latency, the sign-off owner, mandatory
+acceptance tests, and the separate approval process for production.</p>
+
+<h2>Requested response</h2>
+<p>Please return: <strong>(1)</strong> whether our app can replace or must coexist with yours;
+<strong>(2)</strong> the supported integration method and API documentation;
+<strong>(3)</strong> authentication and ID-mapping rules; <strong>(4)</strong> GPS, trip-action,
+and update requirements; and <strong>(5)</strong> sandbox access, a test contact, and
+certification steps. Credentials should be shared only through an approved secure channel.</p>
+<p>Thank you,<br><strong>Accessible Transit Integration Team</strong></p>
+<div class="footer">Technical discovery document · No production activation authorized by this request · No secrets included</div>
+</section>
+</main></body>
+</html>

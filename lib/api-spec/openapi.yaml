@@ -1,0 +1,2006 @@
+openapi: 3.1.0
+info:
+  # Do not change the title, if the title changes, the import paths will be broken
+  title: Api
+  version: 0.1.0
+  description: MTA Integration Service API
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+    description: Health operations
+  - name: mta-webhook
+    description: Broker webhook receiver
+  - name: mta-trips
+    description: MTA trip management
+  - name: mta-drivers
+    description: AT driver registry and location
+  - name: mta-driver-app
+    description: Core-authenticated MTA driver-app operations
+  - name: mta-commissions
+    description: Commission tracking
+
+paths:
+  /mta/drivers/{id}/tax/1099-nec/{year}:
+    parameters:
+      - { in: path, name: id, required: true, schema: { type: integer, minimum: 1 } }
+      - { in: path, name: year, required: true, schema: { type: integer, enum: [2025, 2026] } }
+    get:
+      operationId: getDriver1099
+      responses:
+        "200":
+          description: Financial-role-only annual draft and generated recipient copies
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Driver1099State" }
+        "403": { description: Financial access required }
+        "404": { description: Driver not found }
+    put:
+      operationId: saveDriver1099
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Tax1099Input" }
+      responses:
+        "200":
+          description: Saved annual draft; no IRS filing performed
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Tax1099Input" }
+        "400": { description: Invalid input }
+        "403": { description: Financial access required }
+  /mta/drivers/{id}/tax/1099-nec/{year}/documents:
+    parameters:
+      - { in: path, name: id, required: true, schema: { type: integer, minimum: 1 } }
+      - { in: path, name: year, required: true, schema: { type: integer, enum: [2025, 2026] } }
+    post:
+      operationId: generateDriver1099
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Tax1099Input" }
+      responses:
+        "201":
+          description: Immutable recipient-copy snapshot generated; NOT filed with IRS
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Tax1099Document" }
+        "400": { description: Missing required fields or accountant review }
+        "403": { description: Financial access required }
+  /mta/drivers/{id}/tax/1099-nec/{year}/documents/{documentId}/pdf:
+    get:
+      operationId: downloadDriver1099
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: integer, minimum: 1 } }
+        - { in: path, name: year, required: true, schema: { type: integer, enum: [2025, 2026] } }
+        - { in: path, name: documentId, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Official IRS Copy B and recipient instructions; no Copy A
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+        "403": { description: Financial access required }
+        "404": { description: Document not found for this driver and year }
+  # Official provider contracts: Sentry API 4.10. Isolated sandbox only.
+  /sentry/v4/vehicle-location:
+    get:
+      operationId: getSentryV4VehicleLocation
+      security: [{ SentryV4CallbackKey: [] }]
+      parameters:
+        - in: query
+          name: license_plate_number
+          required: true
+          schema: { type: string, minLength: 1 }
+      responses:
+        "200":
+          description: Last known location with its original GPS timestamp
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SentryV4VehicleLocation" }
+        "400": { description: Missing plate }
+        "401": { description: Unauthorized }
+        "404": { description: Unknown sandbox vehicle }
+        "503": { description: Sandbox callbacks disabled or unconfigured }
+  /sentry/v4/fleet-locations:
+    get:
+      operationId: getSentryV4FleetLocations
+      security: [{ SentryV4CallbackKey: [] }]
+      responses:
+        "200":
+          description: Isolated sandbox fleet; GPS timestamps are never refreshed on reads
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/SentryV4VehicleLocation" }
+        "401": { description: Unauthorized }
+        "503": { description: Sandbox callbacks disabled or unconfigured }
+  /sentry/v4/trips:
+    post:
+      operationId: receiveSentryV4Trips
+      security: [{ SentryV4CallbackKey: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SentryV4TripBatch" }
+      responses:
+        "207":
+          description: Per-trip processing results; 0 means stored, NOT accepted for dispatch
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/SentryV4TripReceipt" }
+        "400": { description: Expected a JSON array }
+        "401": { description: Unauthorized }
+        "503": { description: Sandbox callbacks disabled or unconfigured }
+  /sentry/v4/driver-credentials:
+    post:
+      operationId: receiveSentryV4DriverCredentials
+      security: [{ SentryV4CallbackKey: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SentryV4DriverCredentialNotice" }
+      responses:
+        "200": { description: Stored under Sentry driver ID; no changes to Core driver eligibility }
+        "401": { description: Unauthorized }
+        "422": { description: Invalid notice }
+        "503": { description: Sandbox callbacks disabled or unconfigured }
+  /sentry/v4/vehicle-credentials:
+    post:
+      operationId: receiveSentryV4VehicleCredentials
+      security: [{ SentryV4CallbackKey: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SentryV4VehicleCredentialNotice" }
+      responses:
+        "200": { description: Stored under Sentry vehicle ID }
+        "401": { description: Unauthorized }
+        "422": { description: Invalid notice }
+        "503": { description: Sandbox callbacks disabled or unconfigured }
+  /sentry/v4/work-shifts:
+    get:
+      operationId: getSentryV4WorkShifts
+      security: [{ SentryV4CallbackKey: [] }]
+      parameters:
+        - in: query
+          name: start_timestamp_max
+          required: true
+          schema: { type: string, format: date-time }
+        - in: query
+          name: end_timestamp_min
+          required: true
+          schema: { type: string, format: date-time }
+      responses:
+        "200":
+          description: Explicit shifts intersecting the requested time range; never inferred from online status
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/SentryV4WorkShift" }
+        "400": { description: Missing or invalid time range }
+        "401": { description: Unauthorized }
+        "503": { description: Sandbox callbacks disabled or unconfigured }
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      description: Returns server health status
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+
+  # ──────────────────────────────────────────────
+  # Broker Webhook Receiver
+  # ──────────────────────────────────────────────
+  /mta/webhook/trip-request:
+    post:
+      operationId: receiveTripRequest
+      tags: [mta-webhook]
+      summary: Receive trip request from broker
+      description: >
+        Accepts incoming trip requests from brokers (TripLink, MyLe, etc.).
+        Validates HMAC signature, stores the trip as pending_match,
+        and triggers the driver matching engine.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BrokerTripRequestInput"
+      responses:
+        "202":
+          description: Trip request accepted and queued for matching
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TripRequestAccepted"
+        "400":
+          description: Invalid request body
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Invalid HMAC signature
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  # ──────────────────────────────────────────────
+  # Driver app (Core bearer token required)
+  # ──────────────────────────────────────────────
+  /mta/driver-app/consent:
+    post:
+      operationId: setMtaDriverAppConsent
+      tags: [mta-driver-app]
+      summary: Record or revoke MTA driver-app consent
+      description: Driver identity comes from the verified Core token; any body driverId is ignored.
+      security:
+        - CoreBearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DriverAppConsentInput"
+      responses:
+        "200":
+          description: Consent state recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DriverAppConsentResult"
+        "401":
+          description: Invalid Core token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Core token is not authorized as a driver
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: Required driver profile information is unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /mta/driver-app/status:
+    get:
+      operationId: getMtaDriverAppStatus
+      tags: [mta-driver-app]
+      summary: Get the authenticated driver's MTA readiness and document status
+      security:
+        - CoreBearerAuth: []
+      responses:
+        "200":
+          description: Driver-app status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DriverAppStatus"
+        "401":
+          description: Invalid Core token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /mta/driver-app/location:
+    post:
+      operationId: updateMtaDriverAppLocation
+      tags: [mta-driver-app]
+      summary: Update authenticated driver's location and availability
+      security:
+        - CoreBearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DriverAppLocationInput"
+      responses:
+        "200":
+          description: Location updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DriverAppLocationResult"
+        "400":
+          description: Invalid or stale location
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: MTA consent is required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: Location update rate limit exceeded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /mta/driver-app/offers:
+    get:
+      operationId: getMtaDriverAppOffers
+      tags: [mta-driver-app]
+      summary: Get the authenticated driver's active unexpired reservation
+      security:
+        - CoreBearerAuth: []
+      responses:
+        "200":
+          description: Active offer, if any
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DriverAppOffers"
+        "401":
+          description: Invalid Core token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /mta/driver-app/offers/{tripId}/accept:
+    post:
+      operationId: acceptMtaDriverAppOffer
+      tags: [mta-driver-app]
+      summary: Accept an active offer owned by the authenticated driver
+      security:
+        - CoreBearerAuth: []
+      parameters:
+        - in: path
+          name: tripId
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: Offer accepted (idempotent on retries)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DriverAppOfferActionResult"
+        "409":
+          description: Offer is not owned by this driver or has expired
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /mta/driver-app/offers/{tripId}/reject:
+    post:
+      operationId: rejectMtaDriverAppOffer
+      tags: [mta-driver-app]
+      summary: Reject an active offer and immediately continue matching
+      security:
+        - CoreBearerAuth: []
+      parameters:
+        - in: path
+          name: tripId
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: Offer rejected (idempotent on retries)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DriverAppOfferActionResult"
+        "409":
+          description: Offer is not owned by this driver or has expired
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  # ──────────────────────────────────────────────
+  # MTA Trips
+  # ──────────────────────────────────────────────
+  /mta/trips:
+    get:
+      operationId: listMtaTrips
+      tags: [mta-trips]
+      summary: List all MTA trips
+      parameters:
+        - in: query
+          name: status
+          schema:
+            type: string
+          description: Filter by trip status
+        - in: query
+          name: broker
+          schema:
+            type: string
+          description: Filter by broker name
+        - in: query
+          name: limit
+          schema:
+            type: number
+            default: 50
+        - in: query
+          name: offset
+          schema:
+            type: number
+            default: 0
+      responses:
+        "200":
+          description: List of MTA trips
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MtaTrip"
+
+  /mta/trips/tlc-export:
+    get:
+      operationId: exportTlcTripRecords
+      tags: [mta-trips]
+      summary: Download completed trips in TLC For-Hire Vehicle Trip Record CSV format
+      responses:
+        "200":
+          description: UTF-8 CSV file containing completed trip records
+          content:
+            text/csv:
+              schema:
+                type: string
+                format: binary
+        "404":
+          description: No completed trips are available to export
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /mta/trips/{id}:
+    get:
+      operationId: getMtaTrip
+      tags: [mta-trips]
+      summary: Get a single MTA trip
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: number
+      responses:
+        "200":
+          description: MTA trip details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MtaTrip"
+        "404":
+          description: Trip not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /mta/trips/{id}/status:
+    patch:
+      operationId: updateMtaTripStatus
+      tags: [mta-trips]
+      summary: Update trip status
+      description: >
+        Updates the status of an MTA trip (e.g., driver_arrived, trip_started,
+        trip_completed, cancelled). Automatically triggers broker notification
+        and commission calculation on completion.
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: number
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TripStatusUpdate"
+      responses:
+        "200":
+          description: Updated trip
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MtaTrip"
+        "400":
+          description: Invalid status transition
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Trip not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /mta/trips/{id}/payment-breakdown:
+    get:
+      operationId: getMtaTripPaymentBreakdown
+      tags: [mta-trips]
+      summary: Get the calculated payment breakdown for one MTA trip
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: number
+      responses:
+        "200":
+          description: Payment breakdown
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentBreakdown"
+        "404":
+          description: Trip not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /mta/trips/{id}/payment:
+    patch:
+      operationId: updateMtaTripPayment
+      tags: [mta-trips]
+      summary: Override the Rate or Copay for one MTA trip
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: number
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MtaTripPaymentUpdate"
+      responses:
+        "200":
+          description: Updated MTA trip
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MtaTrip"
+        "403":
+          description: Finance editor role required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /mta/trips/{id}/assign:
+    post:
+      operationId: assignDriverToTrip
+      tags: [mta-trips]
+      summary: Manually assign a driver to a trip
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: number
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DriverAssignment"
+      responses:
+        "200":
+          description: Driver assigned successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MtaTrip"
+        "404":
+          description: Trip or driver not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  # ──────────────────────────────────────────────
+  # MTA Drivers
+  # ──────────────────────────────────────────────
+  /mta/drivers:
+    get:
+      operationId: listMtaDrivers
+      tags: [mta-drivers]
+      summary: List AT drivers
+      parameters:
+        - in: query
+          name: available
+          schema:
+            type: boolean
+          description: Filter to only available drivers
+        - in: query
+          name: online
+          schema:
+            type: boolean
+          description: Filter to only online drivers
+        - in: query
+          name: appConnected
+          schema:
+            type: boolean
+          description: Return only drivers who currently consent to MTA in the driver app
+      responses:
+        "200":
+          description: List of AT drivers
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MtaDriver"
+
+    post:
+      operationId: registerMtaDriver
+      tags: [mta-drivers]
+      summary: Register an AT driver in the MTA system
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MtaDriverInput"
+      responses:
+        "201":
+          description: Driver registered
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MtaDriver"
+        "400":
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /mta/drivers/{id}:
+    get:
+      operationId: getMtaDriver
+      tags: [mta-drivers]
+      summary: Get a single driver
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: number
+      responses:
+        "200":
+          description: Driver details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MtaDriver"
+        "404":
+          description: Driver not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+    patch:
+      operationId: updateMtaDriver
+      tags: [mta-drivers]
+      summary: Update driver info or availability
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: number
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MtaDriverUpdate"
+      responses:
+        "200":
+          description: Updated driver
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MtaDriver"
+        "404":
+          description: Driver not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /mta/drivers/{id}/location:
+    patch:
+      operationId: updateDriverLocation
+      tags: [mta-drivers]
+      summary: Update driver real-time location
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: number
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DriverLocationUpdate"
+      responses:
+        "200":
+          description: Location updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MtaDriver"
+        "404":
+          description: Driver not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /mta/drivers/nearby:
+    post:
+      operationId: findNearbyDrivers
+      tags: [mta-drivers]
+      summary: Find available drivers near a location
+      description: Returns available drivers within the specified radius (default 2 miles). Automatic trip matching always uses 2 miles.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NearbySearchInput"
+      responses:
+        "200":
+          description: Nearby available drivers with distance
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/NearbyDriver"
+
+  # ──────────────────────────────────────────────
+  # MTA Commissions
+  # ──────────────────────────────────────────────
+  /mta/commissions:
+    get:
+      operationId: listMtaCommissions
+      tags: [mta-commissions]
+      summary: List commission records
+      parameters:
+        - in: query
+          name: status
+          schema:
+            type: string
+          description: Filter by commission status
+        - in: query
+          name: broker
+          schema:
+            type: string
+        - in: query
+          name: limit
+          schema:
+            type: number
+            default: 50
+        - in: query
+          name: offset
+          schema:
+            type: number
+            default: 0
+      responses:
+        "200":
+          description: Commission records
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MtaCommission"
+
+  /mta/commissions/{id}:
+    get:
+      operationId: getMtaCommission
+      tags: [mta-commissions]
+      summary: Get a single commission record
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: number
+      responses:
+        "200":
+          description: Commission record
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MtaCommission"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /mta/commissions/{id}/calculate:
+    post:
+      operationId: calculateCommission
+      tags: [mta-commissions]
+      summary: Calculate commission for a completed trip
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: number
+      responses:
+        "200":
+          description: Commission calculated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MtaCommission"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /mta/commissions/summary:
+    get:
+      operationId: getCommissionSummary
+      tags: [mta-commissions]
+      summary: Aggregated commission summary
+      parameters:
+        - in: query
+          name: broker
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Commission summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommissionSummary"
+
+  # ──────────────────────────────────────────────
+  # MTA Finance & Payment Breakdown
+  # ──────────────────────────────────────────────
+  /mta/finance/settings:
+    get:
+      operationId: getMtaFinanceSettings
+      tags: [mta-finance]
+      summary: Get finance settings and the current user's financial access
+      responses:
+        "200":
+          description: Finance settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MtaFinanceSettings"
+    patch:
+      operationId: updateMtaFinanceSettings
+      tags: [mta-finance]
+      summary: Update the default AT commission rate
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MtaFinanceSettingsUpdate"
+      responses:
+        "200":
+          description: Updated finance settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MtaFinanceSettings"
+
+  /mta/finance/broker-settings:
+    get:
+      operationId: listMtaBrokerPaymentSettings
+      tags: [mta-finance]
+      summary: List broker-specific default Copay settings
+      responses:
+        "200":
+          description: Broker payment settings
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MtaBrokerPaymentSetting"
+
+  /mta/finance/broker-settings/{broker}:
+    patch:
+      operationId: updateMtaBrokerPaymentSettings
+      tags: [mta-finance]
+      summary: Update a broker's default Copay
+      parameters:
+        - in: path
+          name: broker
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MtaBrokerPaymentSettingsUpdate"
+      responses:
+        "200":
+          description: Updated broker setting
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MtaBrokerPaymentSetting"
+
+  /mta/finance/breakdown:
+    get:
+      operationId: getMtaFinanceBreakdown
+      tags: [mta-finance]
+      summary: List MTA payment breakdowns for a broker and period
+      parameters:
+        - in: query
+          name: broker
+          schema:
+            type: string
+        - in: query
+          name: start_date
+          schema:
+            type: string
+            format: date
+        - in: query
+          name: end_date
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: Payment breakdown records with totals
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MtaFinanceBreakdown"
+
+  /mta/finance/export:
+    get:
+      operationId: exportMtaFinanceBreakdown
+      tags: [mta-finance]
+      summary: Download the internal MTA Finance payment-breakdown CSV
+      parameters:
+        - in: query
+          name: broker
+          schema:
+            type: string
+        - in: query
+          name: start_date
+          schema:
+            type: string
+            format: date
+        - in: query
+          name: end_date
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: Internal Finance CSV
+          content:
+            text/csv:
+              schema:
+                type: string
+                format: binary
+
+components:
+  securitySchemes:
+    SentryV4CallbackKey:
+      type: apiKey
+      in: query
+      name: api_key
+      description: Separate sandbox callback secret; never the administrator password or Sentry outbound password.
+    CoreBearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    Tax1099StateLine:
+      type: object
+      required: [state, payerStateNumber, withheld, income]
+      properties:
+        state: { type: string, maxLength: 2 }
+        payerStateNumber: { type: string, maxLength: 20 }
+        withheld: { type: string, pattern: '^(\d{1,9}(\.\d{1,2})?)?$' }
+        income: { type: string, pattern: '^(\d{1,9}(\.\d{1,2})?)?$' }
+    Tax1099Input:
+      type: object
+      required: [payerName, payerStreet, payerCity, payerState, payerZip, payerPhone, payerTin, recipientName, recipientStreet, recipientCity, recipientState, recipientZip, recipientTinLast4, recipientTinType, compensation, cashTips, occupationCode, overtime, federalWithheld, stateLines, corrected, reviewed]
+      properties:
+        payerName: { type: string, maxLength: 80 }
+        payerStreet: { type: string, maxLength: 80 }
+        payerCity: { type: string, maxLength: 40 }
+        payerState: { type: string, maxLength: 2 }
+        payerZip: { type: string, maxLength: 10 }
+        payerPhone: { type: string, maxLength: 25 }
+        payerTin: { type: string, pattern: '^(\d{9})?$' }
+        recipientName: { type: string, maxLength: 80 }
+        recipientStreet: { type: string, maxLength: 80 }
+        recipientCity: { type: string, maxLength: 40 }
+        recipientState: { type: string, maxLength: 2 }
+        recipientZip: { type: string, maxLength: 10 }
+        recipientTinLast4: { type: string, pattern: '^(\d{4})?$' }
+        recipientTinType: { type: string, enum: [ssn, ein] }
+        compensation: { type: string, pattern: '^(\d{1,9}(\.\d{1,2})?)?$' }
+        cashTips: { type: string, pattern: '^(\d{1,9}(\.\d{1,2})?)?$' }
+        occupationCode: { type: string, maxLength: 7, pattern: '^(\d{3}(,\d{3})?)?$' }
+        overtime: { type: string, pattern: '^(\d{1,9}(\.\d{1,2})?)?$' }
+        federalWithheld: { type: string, pattern: '^(\d{1,9}(\.\d{1,2})?)?$' }
+        stateLines:
+          type: array
+          maxItems: 2
+          items: { $ref: "#/components/schemas/Tax1099StateLine" }
+        corrected: { type: boolean }
+        reviewed: { type: boolean }
+    Tax1099Document:
+      type: object
+      required: [id, year, createdAt, corrected, compensation, filingStatus]
+      properties:
+        id: { type: string, format: uuid }
+        year: { type: integer }
+        createdAt: { type: string }
+        corrected: { type: boolean }
+        compensation: { type: string }
+        filingStatus: { type: string, enum: [not_filed] }
+    Driver1099State:
+      type: object
+      required: [driverId, year, draft, documents]
+      properties:
+        driverId: { type: integer }
+        year: { type: integer }
+        draft:
+          oneOf:
+            - { $ref: "#/components/schemas/Tax1099Input" }
+            - { type: "null" }
+        documents:
+          type: array
+          items: { $ref: "#/components/schemas/Tax1099Document" }
+    SentryV4Point:
+      type: object
+      required: [lat, lng]
+      properties:
+        lat: { type: number, minimum: -90, maximum: 90 }
+        lng: { type: number, minimum: -180, maximum: 180 }
+    SentryV4Location:
+      allOf:
+        - $ref: "#/components/schemas/SentryV4Point"
+        - type: object
+          required: [timestamp]
+          properties:
+            timestamp: { type: string, format: date-time }
+            address: { type: [string, "null"] }
+    SentryV4VehicleLocation:
+      type: object
+      required: [license_plate_number, location]
+      properties:
+        license_plate_number: { type: string, minLength: 1 }
+        driver_license_number: { type: [string, "null"] }
+        location:
+          oneOf:
+            - $ref: "#/components/schemas/SentryV4Location"
+            - { type: "null" }
+        vehicle_status_id: { type: [integer, "null"], enum: [0, 1, null] }
+        expected_availability:
+          oneOf:
+            - $ref: "#/components/schemas/SentryV4Location"
+            - { type: "null" }
+    SentryV4TripBatch:
+      type: array
+      maxItems: 500
+      items: { $ref: "#/components/schemas/SentryV4TripMessage" }
+    SentryV4TripMessage:
+      type: object
+      description: Original Sentry Trip snapshot preserved, including nested client, prices, routing and unknown fields.
+      required: [trip_id, last_modified_at]
+      additionalProperties: true
+      properties:
+        trip_id: { type: string, minLength: 1, maxLength: 200 }
+        last_modified_at: { type: string, format: date-time }
+        status_id: { type: integer, enum: [0, 1, 2, 3, 4, 5, 6, 7, 8] }
+        assignment_type_code: { type: [string, "null"], enum: [BT, BD, MB, MT, null] }
+    SentryV4TripReceipt:
+      type: object
+      required: [trip_id, http_status_code, trip_processing_status_id, error_message]
+      properties:
+        trip_id: { type: string }
+        http_status_code: { type: integer, enum: [200, 400, 422] }
+        trip_processing_status_id: { type: integer, enum: [0, 1, 2, 3] }
+        error_message: { type: [string, "null"] }
+    SentryV4DriverCredentialNotice:
+      type: object
+      required: [id]
+      additionalProperties: true
+      properties:
+        id: { type: integer, minimum: 1 }
+        credentials_status_id: { type: integer, enum: [1, 2, 3, 4, 5] }
+        credentials_status_note: { type: [string, "null"] }
+        is_approved_for_mta: { type: integer, enum: [0, 1] }
+        dmv_license:
+          type: object
+          additionalProperties: true
+          properties:
+            license_number: { type: string }
+            state_code: { type: string, minLength: 2, maxLength: 2 }
+        mta_drug_screen:
+          type: object
+          additionalProperties: true
+          properties:
+            status_id: { type: integer, enum: [1, 2, 3, 4, 5] }
+            status_note: { type: [string, "null"] }
+    SentryV4VehicleCredentialNotice:
+      type: object
+      required: [id]
+      additionalProperties: true
+      properties:
+        id: { type: integer, minimum: 1 }
+        credentials_status_id: { type: integer, enum: [1, 2, 3, 4, 5] }
+        credentials_status_note: { type: [string, "null"] }
+        dmv_registration:
+          type: object
+          additionalProperties: true
+          properties:
+            license_plate_number: { type: string }
+    SentryV4WorkShift:
+      type: object
+      required: [driver, vehicle, start_location, start_timestamp, end_timestamp]
+      properties:
+        driver:
+          type: object
+          required: [id]
+          properties:
+            id: { type: integer, minimum: 1 }
+        vehicle:
+          type: object
+          required: [id]
+          properties:
+            id: { type: integer, minimum: 1 }
+        start_location: { $ref: "#/components/schemas/SentryV4Point" }
+        start_timestamp: { type: string, format: date-time }
+        end_timestamp: { type: string, format: date-time }
+        routing_criterion: { type: string, maxLength: 100 }
+    # ── Shared ────────────────────────────────
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+      required:
+        - status
+
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
+
+    DriverAppConsentInput:
+      type: object
+      properties:
+        accepted:
+          type: boolean
+        termsVersion:
+          type: string
+          minLength: 1
+          maxLength: 80
+        driver:
+          type: object
+          properties:
+            name:
+              type: string
+            phone:
+              type: string
+            vehicle:
+              type: string
+            licensePlate:
+              type: string
+            tlcLicenseNumber:
+              type: string
+          required: [name, phone, vehicle]
+      required: [accepted, termsVersion]
+
+    DriverAppConsentResult:
+      type: object
+      properties:
+        mtaEnabled:
+          type: boolean
+        mtaReady:
+          type: boolean
+        docs:
+          $ref: "#/components/schemas/DriverAppDocs"
+        consentVersion:
+          type: string
+        consentedAt:
+          type: string
+          format: date-time
+        consentRevokedAt:
+          type: string
+          format: date-time
+      required: [mtaEnabled]
+
+    DriverAppDocs:
+      type: object
+      properties:
+        documentStatus:
+          type: ["integer", "null"]
+          description: Core DocumentStatus numeric value; accepted is 30
+        profileStatus:
+          type: ["boolean", "null"]
+        countryStatus:
+          type: ["boolean", "null"]
+        cityStatus:
+          type: ["boolean", "null"]
+        vehicleStatus:
+          type: ["boolean", "null"]
+        vehicleDocumentStatus:
+          type: ["integer", "null"]
+        ready:
+          type: boolean
+      required:
+        - documentStatus
+        - profileStatus
+        - countryStatus
+        - cityStatus
+        - vehicleStatus
+        - vehicleDocumentStatus
+        - ready
+
+    DriverAppStatus:
+      type: object
+      properties:
+        mtaEnabled:
+          type: boolean
+        mtaReady:
+          type: boolean
+        online:
+          type: boolean
+        available:
+          type: boolean
+        locationUpdatedAt:
+          type: ["string", "null"]
+          format: date-time
+        activeTrip:
+          oneOf:
+            - $ref: "#/components/schemas/DriverAppActiveTrip"
+            - type: "null"
+        partnerConfirmationStatus:
+          type: ["string", "null"]
+          enum: [pending, confirmed, failed, not_applicable, null]
+        docs:
+          $ref: "#/components/schemas/DriverAppDocs"
+      required:
+        - mtaEnabled
+        - mtaReady
+        - online
+        - available
+        - locationUpdatedAt
+        - activeTrip
+        - partnerConfirmationStatus
+        - docs
+
+    DriverAppActiveTrip:
+      type: object
+      properties:
+        tripId:
+          type: integer
+        status:
+          type: string
+        partnerConfirmationStatus:
+          type: string
+          enum: [pending, confirmed, failed, not_applicable]
+        partnerConfirmationAttemptedAt:
+          type: ["string", "null"]
+          format: date-time
+        partnerConfirmationError:
+          type: ["string", "null"]
+      required:
+        - tripId
+        - status
+        - partnerConfirmationStatus
+        - partnerConfirmationAttemptedAt
+        - partnerConfirmationError
+
+    DriverAppLocationInput:
+      type: object
+      description: >-
+        Online updates require coordinates and a timestamp. Offline updates
+        require only online=false and available=false so drivers can stop
+        receiving offers even when GPS is unavailable.
+      properties:
+        lat:
+          type: number
+          minimum: -90
+          maximum: 90
+        lng:
+          type: number
+          minimum: -180
+          maximum: 180
+        timestamp:
+          type: string
+          format: date-time
+        online:
+          type: boolean
+        available:
+          type: boolean
+      required: [online, available]
+      oneOf:
+        - properties:
+            online:
+              const: true
+          required: [lat, lng, timestamp]
+        - properties:
+            online:
+              const: false
+            available:
+              const: false
+
+    DriverAppLocationResult:
+      type: object
+      properties:
+        online:
+          type: boolean
+        available:
+          type: boolean
+        locationUpdatedAt:
+          type: ["string", "null"]
+          format: date-time
+      required: [online, available, locationUpdatedAt]
+
+    DriverAppLocation:
+      type: object
+      properties:
+        address:
+          type: string
+        lat:
+          type: number
+        lng:
+          type: number
+      required: [address, lat, lng]
+
+    DriverAppOffer:
+      type: object
+      properties:
+        offerId:
+          type: string
+        tripId:
+          type: integer
+        pickup:
+          $ref: "#/components/schemas/DriverAppLocation"
+        dropoff:
+          $ref: "#/components/schemas/DriverAppLocation"
+        scheduledTime:
+          type: ["string", "null"]
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+        currency:
+          type: string
+        priceCents:
+          type: ["integer", "null"]
+        driverPayoutCents:
+          type: ["integer", "null"]
+        partner:
+          type: string
+      required:
+        - offerId
+        - tripId
+        - pickup
+        - dropoff
+        - scheduledTime
+        - expiresAt
+        - currency
+        - priceCents
+        - driverPayoutCents
+        - partner
+
+    DriverAppOffers:
+      type: object
+      properties:
+        offers:
+          type: array
+          items:
+            $ref: "#/components/schemas/DriverAppOffer"
+      required: [offers]
+
+    DriverAppOfferActionResult:
+      type: object
+      properties:
+        accepted:
+          type: boolean
+        rejected:
+          type: boolean
+        tripId:
+          type: integer
+        partnerConfirmationStatus:
+          type: string
+          enum: [pending, confirmed, failed, not_applicable]
+        partnerConfirmation:
+          type: string
+          enum: [pending, confirmed, failed, not_applicable]
+        partnerConfirmationAttemptedAt:
+          type: ["string", "null"]
+          format: date-time
+        partnerConfirmationError:
+          type: ["string", "null"]
+      required: [tripId]
+
+    # ── Broker Webhook ────────────────────────
+    BrokerLocation:
+      type: object
+      properties:
+        lat:
+          type: number
+        lng:
+          type: number
+        address:
+          type: string
+      required: [lat, lng, address]
+
+    BrokerPassenger:
+      type: object
+      properties:
+        name:
+          type: string
+        phone:
+          type: string
+      required: [name, phone]
+
+    BrokerTripRequestInput:
+      type: object
+      properties:
+        broker:
+          type: string
+          description: Broker identifier (e.g. triplink, myle)
+        trip_id:
+          type: string
+          description: Broker-side unique trip ID
+        pickup:
+          $ref: "#/components/schemas/BrokerLocation"
+        dropoff:
+          $ref: "#/components/schemas/BrokerLocation"
+        scheduled_time:
+          type: ["string", "null"]
+          format: date-time
+        insurance_type:
+          type: string
+          default: MTA
+        passenger:
+          $ref: "#/components/schemas/BrokerPassenger"
+        callback_url:
+          type: ["string", "null"]
+          description: URL to POST status updates back to the broker
+      required: [broker, trip_id, pickup, dropoff, passenger]
+
+    TripRequestAccepted:
+      type: object
+      properties:
+        id:
+          type: number
+        broker_trip_id:
+          type: string
+        status:
+          type: string
+        message:
+          type: string
+      required: [id, broker_trip_id, status, message]
+
+    # ── MTA Trip ─────────────────────────────
+    MtaTrip:
+      type: object
+      properties:
+        id:
+          type: number
+        brokerTripId:
+          type: string
+        broker:
+          type: string
+        brokerData:
+          type: ["object", "null"]
+          additionalProperties: true
+          description: Latest sanitized complete trip payload per source. Included only in administrator detail responses, not lists or driver offers. Null for legacy trips or other roles.
+        status:
+          type: string
+        pickupLat:
+          type: string
+        pickupLng:
+          type: string
+        pickupAddress:
+          type: string
+        dropoffLat:
+          type: string
+        dropoffLng:
+          type: string
+        dropoffAddress:
+          type: string
+        passengerName:
+          type: string
+        passengerPhone:
+          type: string
+        scheduledTime:
+          type: ["string", "null"]
+        insuranceType:
+          type: string
+        assignedDriverId:
+          type: ["string", "null"]
+        assignedDriverName:
+          type: ["string", "null"]
+        assignedDriverVehicle:
+          type: ["string", "null"]
+        atOrderId:
+          type: ["string", "null"]
+        etaMinutes:
+          type: ["string", "null"]
+        fareCents:
+          type: ["number", "null"]
+          description: Broker fare in cents (e.g. 2226 = $22.26)
+        copayCents:
+          type: ["number", "null"]
+          description: Passenger cash Copay in cents; legacy null values are treated as zero
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+      required:
+        - id
+        - brokerTripId
+        - broker
+        - status
+        - pickupLat
+        - pickupLng
+        - pickupAddress
+        - dropoffLat
+        - dropoffLng
+        - dropoffAddress
+        - passengerName
+        - passengerPhone
+        - insuranceType
+        - createdAt
+        - updatedAt
+
+    TripStatusUpdate:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+            - offered
+            - booked
+            - driver_arrived
+            - trip_started
+            - trip_completed
+            - cancelled
+        total_fare_cents:
+          type: ["number", "null"]
+          description: Required when status is trip_completed for commission calc
+        driver_id:
+          type: ["number", "null"]
+          description: Required when an offered trip is accepted; must identify the driver who received the offer
+      required: [status]
+
+    DriverAssignment:
+      type: object
+      properties:
+        driver_id:
+          type: number
+        at_order_id:
+          type: ["string", "null"]
+        eta_minutes:
+          type: ["number", "null"]
+      required: [driver_id]
+
+    # ── MTA Driver ────────────────────────────
+    MtaDriver:
+      type: object
+      properties:
+        id:
+          type: number
+        externalDriverId:
+          type: string
+        name:
+          type: string
+        phone:
+          type: string
+        vehicle:
+          type: string
+        licensePlate:
+          type: ["string", "null"]
+        tlcLicenseNumber:
+          type: ["string", "null"]
+        lat:
+          type: ["string", "null"]
+        lng:
+          type: ["string", "null"]
+        isAvailable:
+          type: boolean
+        isOnline:
+          type: boolean
+        mtaConsentAccepted:
+          type: boolean
+        mtaConsentVersion:
+          type: ["string", "null"]
+        mtaConsentAcceptedAt:
+          type: ["string", "null"]
+        mtaConsentRevokedAt:
+          type: ["string", "null"]
+        coreDocsReady:
+          type: boolean
+        coreDocsUpdatedAt:
+          type: ["string", "null"]
+        activeOfferTripId:
+          type: ["number", "null"]
+        offerExpiresAt:
+          type: ["string", "null"]
+        activeTripId:
+          type: ["number", "null"]
+        pushEndpoint:
+          type: ["string", "null"]
+        locationUpdatedAt:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+      required:
+        - id
+        - externalDriverId
+        - name
+        - phone
+        - vehicle
+        - isAvailable
+        - isOnline
+        - mtaConsentAccepted
+        - coreDocsReady
+        - createdAt
+        - updatedAt
+
+    MtaDriverInput:
+      type: object
+      properties:
+        externalDriverId:
+          type: string
+        name:
+          type: string
+        phone:
+          type: string
+        vehicle:
+          type: string
+        licensePlate:
+          type: string
+        tlcLicenseNumber:
+          type: string
+        pushEndpoint:
+          type: string
+      required: [externalDriverId, name, phone, vehicle]
+
+    MtaDriverUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        phone:
+          type: string
+        vehicle:
+          type: string
+        licensePlate:
+          type: string
+        tlcLicenseNumber:
+          type: string
+        isAvailable:
+          type: boolean
+        isOnline:
+          type: boolean
+        pushEndpoint:
+          type: string
+
+    DriverLocationUpdate:
+      type: object
+      properties:
+        lat:
+          type: number
+        lng:
+          type: number
+        is_available:
+          type: boolean
+        is_online:
+          type: boolean
+      required: [lat, lng]
+
+    NearbySearchInput:
+      type: object
+      properties:
+        lat:
+          type: number
+        lng:
+          type: number
+        radius_miles:
+          type: number
+          exclusiveMinimum: 0
+          default: 2
+      required: [lat, lng]
+
+    NearbyDriver:
+      type: object
+      properties:
+        id:
+          type: number
+        externalDriverId:
+          type: string
+        name:
+          type: string
+        vehicle:
+          type: string
+        lat:
+          type: ["string", "null"]
+        lng:
+          type: ["string", "null"]
+        distanceMiles:
+          type: number
+      required: [id, externalDriverId, name, vehicle, distanceMiles]
+
+    # ── MTA Commission ────────────────────────
+    MtaCommission:
+      type: object
+      properties:
+        id:
+          type: number
+        mtaTripId:
+          type: number
+        brokerTripId:
+          type: string
+        broker:
+          type: string
+        assignedDriverId:
+          type: string
+        totalFareCents:
+          type: ["number", "null"]
+        commissionRateBps:
+          type: number
+        commissionAmountCents:
+          type: ["number", "null"]
+        quickbooksInvoiceId:
+          type: ["string", "null"]
+        quickbooksPaymentRef:
+          type: ["string", "null"]
+        status:
+          type: string
+        calculatedAt:
+          type: ["string", "null"]
+        paidAt:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+      required:
+        - id
+        - mtaTripId
+        - brokerTripId
+        - broker
+        - assignedDriverId
+        - commissionRateBps
+        - status
+        - createdAt
+        - updatedAt
+
+    CommissionCalculationInput:
+      type: object
+      properties:
+        total_fare_cents:
+          type: number
+          description: Total broker fare in cents
+      required: [total_fare_cents]
+
+    CommissionSummary:
+      type: object
+      properties:
+        totalTrips:
+          type: number
+        totalFareCents:
+          type: number
+        totalCommissionCents:
+          type: number
+        pendingCommissionCents:
+          type: number
+        paidCommissionCents:
+          type: number
+        byBroker:
+          type: array
+          items:
+            type: object
+            properties:
+              broker:
+                type: string
+              trips:
+                type: number
+              commissionCents:
+                type: number
+            required: [broker, trips, commissionCents]
+      required:
+        - totalTrips
+        - totalFareCents
+        - totalCommissionCents
+        - pendingCommissionCents
+        - paidCommissionCents
+        - byBroker
+
+    # ── MTA Payment Breakdown ───────────────────
+    MtaTripPaymentUpdate:
+      type: object
+      properties:
+        rate_cents:
+          type: number
+          minimum: 0
+        copay_cents:
+          type: number
+          minimum: 0
+
+    PaymentBreakdown:
+      type: object
+      properties:
+        tripId:
+          type: number
+        brokerTripId:
+          type: string
+        broker:
+          type: string
+        rateCents:
+          type: number
+        copayCents:
+          type: ["number", "null"]
+        totalFareCents:
+          type: number
+        commissionRateBps:
+          type: ["number", "null"]
+        commissionCents:
+          type: ["number", "null"]
+        driverPayoutCents:
+          type: ["number", "null"]
+      required:
+        - tripId
+        - brokerTripId
+        - broker
+        - rateCents
+        - copayCents
+        - totalFareCents
+        - commissionRateBps
+        - commissionCents
+        - driverPayoutCents
+
+    MtaFinanceSettings:
+      type: object
+      properties:
+        commissionRateBps:
+          type: ["number", "null"]
+        role:
+          type: string
+          enum: [administrator, financial_manager, dispatcher]
+        canEdit:
+          type: boolean
+      required: [commissionRateBps, role, canEdit]
+
+    MtaFinanceSettingsUpdate:
+      type: object
+      properties:
+        commission_rate_bps:
+          type: number
+          minimum: 0
+          maximum: 10000
+      required: [commission_rate_bps]
+
+    MtaBrokerPaymentSetting:
+      type: object
+      properties:
+        broker:
+          type: string
+        defaultCopayCents:
+          type: number
+        updatedAt:
+          type: string
+      required: [broker, defaultCopayCents, updatedAt]
+
+    MtaBrokerPaymentSettingsUpdate:
+      type: object
+      properties:
+        default_copay_cents:
+          type: number
+          minimum: 0
+      required: [default_copay_cents]
+
+    MtaFinanceBreakdownRecord:
+      allOf:
+        - $ref: "#/components/schemas/PaymentBreakdown"
+        - type: object
+          properties:
+            scheduledTime:
+              type: ["string", "null"]
+            createdAt:
+              type: string
+            status:
+              type: string
+          required: [scheduledTime, createdAt, status]
+
+    MtaFinanceBreakdownTotals:
+      type: object
+      properties:
+        rateCents:
+          type: number
+        copayCents:
+          type: ["number", "null"]
+        totalFareCents:
+          type: number
+        commissionCents:
+          type: ["number", "null"]
+        driverPayoutCents:
+          type: ["number", "null"]
+      required: [rateCents, copayCents, totalFareCents, commissionCents, driverPayoutCents]
+
+    MtaFinanceBreakdown:
+      type: object
+      properties:
+        records:
+          type: array
+          items:
+            $ref: "#/components/schemas/MtaFinanceBreakdownRecord"
+        totals:
+          $ref: "#/components/schemas/MtaFinanceBreakdownTotals"
+        canViewFinancials:
+          type: boolean
+        canEdit:
+          type: boolean
+      required: [records, totals, canViewFinancials, canEdit]

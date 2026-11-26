@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Accessible Transit — Sentry Sandbox Callback URLs</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#edf1f5;color:#182635;font:14px/1.42 Arial,sans-serif}
+main{max-width:880px;margin:28px auto;background:#fff;padding:38px 42px}
+.eyebrow{font-size:11px;color:#43617e;text-transform:uppercase;letter-spacing:1px;font-weight:bold}
+h1{font-size:25px;line-height:1.2;margin:10px 0 12px;color:#132f4c}
+h2{font-size:16px;margin:18px 0 6px;color:#132f4c}
+p{margin:8px 0}
+.meta{font-size:12px;color:#46586b;border-bottom:1px solid #cdd7e0;padding-bottom:10px}
+.notice{border-left:3px solid #ad6c16;background:#fff8e9;padding:9px 12px;margin:12px 0}
+table{width:100%;border-collapse:collapse;font-size:12px;margin:12px 0}
+td,th{border:1px solid #cbd6e0;padding:8px;vertical-align:top}
+th{text-align:left;background:#eaf0f6;color:#193957}
+th:first-child{width:29%}
+.url{display:block;color:#193957;font:11px/1.35 "Courier New",monospace;overflow-wrap:anywhere;margin:2px 0 5px;text-decoration:none}
+code{font:11px/1.35 "Courier New",monospace;overflow-wrap:anywhere}
+.small{font-size:11px;color:#4b5e70}
+.footer{font-size:10px;color:#516578;border-top:1px solid #cdd7e0;padding-top:8px;margin-top:15px}
+@page{size:A4;margin:15mm}
+@media print{
+ body{background:white;font-size:9.5pt;line-height:1.28}
+ main{padding:0;margin:0;max-width:none}h1{font-size:20pt}
+ h2{font-size:11.5pt;margin-top:13px;break-after:avoid}
+ .meta{font-size:9pt}p{margin:6px 0}
+ table{font-size:8.5pt}td,th{padding:6px 8px}
+ .url,code{font-size:8pt}.small{font-size:8pt}
+ tr,.notice{break-inside:avoid}
+}
+@media(max-width:600px){main{margin:0;padding:24px 18px}}
+</style>
+</head>
+<body><main>
+<div class="eyebrow">Accessible Transit · Sentry Integration Team</div>
+<h1>Sentry Sandbox Callback URLs</h1>
+<div class="meta"><strong>Company:</strong> Accessible Transit (TP ID 9) &nbsp;|&nbsp;
+<strong>Date:</strong> October 15, 2026<br>
+<strong>Provider host:</strong> https://sentry-test.mta-accessibletransit.com<br>
+<strong>Sentry environment:</strong> https://dsp-integration.test.sentryms.com/</div>
+
+<p>Dear Sentry Integration Team, below are our company-domain callback URLs for the six
+items in your integration checklist. Please coordinate their registration in the
+Accessible Transit <strong>test company</strong> profile.</p>
+<div class="notice"><strong>Verification status:</strong> Custom-domain DNS and HTTPS are
+verified. Requests to the published callbacks still return HTTP 401 with our configured
+test callback key. Provider-side authorization must be resolved and joint tests completed
+<strong>before Sentry activates delivery</strong>. This list is not an integration sign-off.</div>
+
+<table>
+<thead><tr><th>Sentry checklist item</th><th>AT URL, method, and purpose</th></tr></thead>
+<tbody>
+<tr><td><strong>Vehicle Location Service URL</strong></td><td>
+<a class="url" href="https://sentry-test.mta-accessibletransit.com/api/sentry/v4/vehicle-location">GET https://sentry-test.mta-accessibletransit.com/api/sentry/v4/vehicle-location</a>
+Sentry requests one vehicle's GPS using <code>license_plate_number</code>. JSON object
+with the original GPS measurement timestamp; never a fabricated fresh location.</td></tr>
+<tr><td><strong>Trips Receiver Service URL</strong></td><td>
+<a class="url" href="https://sentry-test.mta-accessibletransit.com/api/sentry/v4/trips">POST https://sentry-test.mta-accessibletransit.com/api/sentry/v4/trips</a>
+Sentry sends a JSON array of trips or modifications. Our implementation returns HTTP 207
+with per-trip results. <code>Processed = 0</code> means stored, not accepted to perform.</td></tr>
+<tr><td><strong>Fleet Locations URL</strong></td><td>
+<a class="url" href="https://sentry-test.mta-accessibletransit.com/api/sentry/v4/fleet-locations">GET https://sentry-test.mta-accessibletransit.com/api/sentry/v4/fleet-locations</a>
+Sentry retrieves a JSON array of vehicle locations, including actual capture times.</td></tr>
+<tr><td><strong>Send Driver Credentials</strong></td><td>
+<a class="url" href="https://sentry-test.mta-accessibletransit.com/api/sentry/v4/driver-credentials">POST https://sentry-test.mta-accessibletransit.com/api/sentry/v4/driver-credentials</a>
+Sentry sends driver credential/approval status notices identified by Sentry driver ID.
+These are eligibility notifications, not passwords.</td></tr>
+<tr><td><strong>Send Vehicle Credentials</strong></td><td>
+<a class="url" href="https://sentry-test.mta-accessibletransit.com/api/sentry/v4/vehicle-credentials">POST https://sentry-test.mta-accessibletransit.com/api/sentry/v4/vehicle-credentials</a>
+Sentry sends vehicle credential/approval status notices identified by Sentry vehicle ID.</td></tr>
+<tr><td><strong>Driver Work shifts</strong></td><td>
+<a class="url" href="https://sentry-test.mta-accessibletransit.com/api/sentry/v4/work-shifts">GET https://sentry-test.mta-accessibletransit.com/api/sentry/v4/work-shifts</a>
+Sentry requests shifts using <code>start_timestamp_max</code> and
+<code>end_timestamp_min</code>. Response: JSON shift array using mapped Sentry IDs.</td></tr>
+</tbody>
+</table>
+
+<h2>Callback authorization — Sentry → AT</h2>
+<p>A separate callback key must be configured through a secure channel. Our implementation
+supports <code>api_key</code> in the URL, <code>X-Sentry-Api-Key</code>, or Bearer authorization.
+Please agree the method before registration. The URLs above intentionally contain no
+key. Do not use the AT admin password or Sentry REST login as the callback key.</p>
+
+<h2>Trip status updates — AT → Sentry</h2>
+<p>These six URLs do not replace outbound status reporting. AT sends execution changes,
+using the Sentry REST API credential pair, to:</p>
+<span class="url">POST https://dsp-integration.test.sentryms.com/rest/transportation_provider_facade/v4.0/trips/{trip_id}/update_status</span>
+<p>We must validate Sentry's returned trip state and <code>last_modified_at</code>, not
+only the HTTP code. The latest received trip revision must be used in requests.
+Real app GPS, status reporting, and visibility in Sentry remain subject to joint validation.</p>
+<div class="footer">Sandbox only · No production activation requested · No passwords, API keys, or real passenger data included</div>
+</main></body>
+</html>

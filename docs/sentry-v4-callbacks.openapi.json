@@ -1,0 +1,616 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Accessible Transit — Sentry v4 sandbox callbacks",
+    "version": "1.0.0",
+    "description": "Isolated, opt-in sandbox implementation derived from official Sentry API 4.10. Locally and manually over development HTTPS verified; Sentry-originated tests remain pending. Sentry REST authentication currently returns 401. Trips are stored as Processed, not accepted for dispatch. Read the integration report before configuring URLs."
+  },
+  "servers": [
+    {
+      "url": "https://a3344df4-0e07-4ac7-a928-0ed4f89f8301-00-3s8jgg7shikuy.pike.replit.dev/api",
+      "description": "Development callback host only; not registered or verified by Sentry and not a production URL"
+    }
+  ],
+  "paths": {
+    "/sentry/v4/vehicle-location": {
+      "get": {
+        "operationId": "getSentryV4VehicleLocation",
+        "security": [
+          {
+            "SentryV4CallbackKey": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "license_plate_number",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Last known location with its original GPS timestamp",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SentryV4VehicleLocation"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Missing plate"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Unknown sandbox vehicle"
+          },
+          "503": {
+            "description": "Sandbox callbacks disabled or unconfigured"
+          }
+        }
+      }
+    },
+    "/sentry/v4/fleet-locations": {
+      "get": {
+        "operationId": "getSentryV4FleetLocations",
+        "security": [
+          {
+            "SentryV4CallbackKey": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Isolated sandbox fleet; GPS timestamps are never refreshed on reads",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SentryV4VehicleLocation"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "503": {
+            "description": "Sandbox callbacks disabled or unconfigured"
+          }
+        }
+      }
+    },
+    "/sentry/v4/trips": {
+      "post": {
+        "operationId": "receiveSentryV4Trips",
+        "security": [
+          {
+            "SentryV4CallbackKey": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SentryV4TripBatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "207": {
+            "description": "Per-trip processing results; 0 means stored, NOT accepted for dispatch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SentryV4TripReceipt"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Expected a JSON array"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "503": {
+            "description": "Sandbox callbacks disabled or unconfigured"
+          }
+        }
+      }
+    },
+    "/sentry/v4/driver-credentials": {
+      "post": {
+        "operationId": "receiveSentryV4DriverCredentials",
+        "security": [
+          {
+            "SentryV4CallbackKey": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SentryV4DriverCredentialNotice"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Stored under Sentry driver ID; no changes to Core driver eligibility"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "422": {
+            "description": "Invalid notice"
+          },
+          "503": {
+            "description": "Sandbox callbacks disabled or unconfigured"
+          }
+        }
+      }
+    },
+    "/sentry/v4/vehicle-credentials": {
+      "post": {
+        "operationId": "receiveSentryV4VehicleCredentials",
+        "security": [
+          {
+            "SentryV4CallbackKey": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SentryV4VehicleCredentialNotice"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Stored under Sentry vehicle ID"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "422": {
+            "description": "Invalid notice"
+          },
+          "503": {
+            "description": "Sandbox callbacks disabled or unconfigured"
+          }
+        }
+      }
+    },
+    "/sentry/v4/work-shifts": {
+      "get": {
+        "operationId": "getSentryV4WorkShifts",
+        "security": [
+          {
+            "SentryV4CallbackKey": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "start_timestamp_max",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "in": "query",
+            "name": "end_timestamp_min",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Explicit shifts intersecting the requested time range; never inferred from online status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SentryV4WorkShift"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Missing or invalid time range"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "503": {
+            "description": "Sandbox callbacks disabled or unconfigured"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "SentryV4Point": {
+        "type": "object",
+        "required": [
+          "lat",
+          "lng"
+        ],
+        "properties": {
+          "lat": {
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90
+          },
+          "lng": {
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180
+          }
+        }
+      },
+      "SentryV4Location": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/SentryV4Point"
+          },
+          {
+            "type": "object",
+            "required": [
+              "timestamp"
+            ],
+            "properties": {
+              "timestamp": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "address": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "SentryV4VehicleLocation": {
+        "type": "object",
+        "required": [
+          "license_plate_number",
+          "location"
+        ],
+        "properties": {
+          "license_plate_number": {
+            "type": "string",
+            "minLength": 1
+          },
+          "driver_license_number": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "location": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SentryV4Location"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "vehicle_status_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "enum": [
+              0,
+              1,
+              null
+            ]
+          },
+          "expected_availability": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SentryV4Location"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "SentryV4TripBatch": {
+        "type": "array",
+        "maxItems": 500,
+        "items": {
+          "$ref": "#/components/schemas/SentryV4TripMessage"
+        }
+      },
+      "SentryV4TripMessage": {
+        "type": "object",
+        "description": "Original Sentry Trip snapshot preserved, including nested client, prices, routing and unknown fields.",
+        "required": [
+          "trip_id",
+          "last_modified_at"
+        ],
+        "additionalProperties": true,
+        "properties": {
+          "trip_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "last_modified_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status_id": {
+            "type": "integer",
+            "enum": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ]
+          },
+          "assignment_type_code": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "BT",
+              "BD",
+              "MB",
+              "MT",
+              null
+            ]
+          }
+        }
+      },
+      "SentryV4TripReceipt": {
+        "type": "object",
+        "required": [
+          "trip_id",
+          "http_status_code",
+          "trip_processing_status_id",
+          "error_message"
+        ],
+        "properties": {
+          "trip_id": {
+            "type": "string"
+          },
+          "http_status_code": {
+            "type": "integer",
+            "enum": [
+              200,
+              400,
+              422
+            ]
+          },
+          "trip_processing_status_id": {
+            "type": "integer",
+            "enum": [
+              0,
+              1,
+              2,
+              3
+            ]
+          },
+          "error_message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "SentryV4DriverCredentialNotice": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "additionalProperties": true,
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "credentials_status_id": {
+            "type": "integer",
+            "enum": [
+              1,
+              2,
+              3,
+              4,
+              5
+            ]
+          },
+          "credentials_status_note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "is_approved_for_mta": {
+            "type": "integer",
+            "enum": [
+              0,
+              1
+            ]
+          },
+          "dmv_license": {
+            "type": "object",
+            "additionalProperties": true,
+            "properties": {
+              "license_number": {
+                "type": "string"
+              },
+              "state_code": {
+                "type": "string",
+                "minLength": 2,
+                "maxLength": 2
+              }
+            }
+          },
+          "mta_drug_screen": {
+            "type": "object",
+            "additionalProperties": true,
+            "properties": {
+              "status_id": {
+                "type": "integer",
+                "enum": [
+                  1,
+                  2,
+                  3,
+                  4,
+                  5
+                ]
+              },
+              "status_note": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "SentryV4VehicleCredentialNotice": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "additionalProperties": true,
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "credentials_status_id": {
+            "type": "integer",
+            "enum": [
+              1,
+              2,
+              3,
+              4,
+              5
+            ]
+          },
+          "credentials_status_note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "dmv_registration": {
+            "type": "object",
+            "additionalProperties": true,
+            "properties": {
+              "license_plate_number": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "SentryV4WorkShift": {
+        "type": "object",
+        "required": [
+          "driver",
+          "vehicle",
+          "start_location",
+          "start_timestamp",
+          "end_timestamp"
+        ],
+        "properties": {
+          "driver": {
+            "type": "object",
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "id": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          },
+          "vehicle": {
+            "type": "object",
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "id": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          },
+          "start_location": {
+            "$ref": "#/components/schemas/SentryV4Point"
+          },
+          "start_timestamp": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "end_timestamp": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "routing_criterion": {
+            "type": "string",
+            "maxLength": 100
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "SentryV4CallbackKey": {
+        "type": "apiKey",
+        "in": "query",
+        "name": "api_key",
+        "description": "Separate sandbox callback secret; never the administrator password or Sentry outbound password."
+      }
+    }
+  }
+}

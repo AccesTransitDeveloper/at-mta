@@ -1,0 +1,1074 @@
+openapi: 3.1.0
+info:
+  title: MTA CRM API — current implementation
+  version: 1.0.0
+  description: Contract exported from current workspace handlers. Not a new scoped
+    CRM API. Unpublished workspace changes may be absent in production. Read
+    crm-integration.html for limitations, permissions, polling and test-access
+    rules.
+servers:
+  - url: https://mta-accessibletransit.com/api
+    description: Production; authenticated operations not exercised during
+      documentation export
+security:
+  - adminSession: []
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags:
+        - health
+      summary: Health check
+      description: Returns server health status
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+      security: []
+  /mta/trips:
+    get:
+      operationId: listMtaTrips
+      tags:
+        - mta-trips
+      summary: List all MTA trips
+      parameters:
+        - in: query
+          name: status
+          schema:
+            type: string
+          description: Filter by trip status
+        - in: query
+          name: broker
+          schema:
+            type: string
+          description: Filter by broker name
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            minimum: 0
+            default: 200
+        - in: query
+          name: offset
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+        - in: query
+          name: upcoming
+          schema:
+            type: string
+            enum:
+              - "true"
+              - "false"
+            default: "true"
+          description: Only affects status=pending_match. false includes old trips;
+            otherwise scheduledTime >= NOW minus 2 hours.
+      responses:
+        "200":
+          description: List of MTA trips
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MtaTrip"
+        "401":
+          description: Admin session missing or expired
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+      description: Returns a plain array ordered by scheduledTime ascending. No
+        total/cursor/updated_since/date/driver filter. Deduplicate offset pages
+        by internal trip id.
+  /mta/trips/{id}:
+    get:
+      operationId: getMtaTrip
+      tags:
+        - mta-trips
+      summary: Get a single MTA trip
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: number
+      responses:
+        "200":
+          description: MTA trip details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MtaTrip"
+        "401":
+          description: Admin session missing or expired
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Trip not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /mta/trips/{id}/status:
+    patch:
+      operationId: updateMtaTripStatus
+      tags:
+        - mta-trips
+      summary: Update trip status
+      description: booked requires an unexpired offered trip reserved for driver_id.
+        Other statuses do not have a full enforced transition matrix.
+        Cancellation is local and broker-callback delivery is not guaranteed. No
+        Idempotency-Key.
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: number
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TripStatusUpdate"
+      responses:
+        "200":
+          description: Updated trip
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MtaTrip"
+        "400":
+          description: Invalid status transition
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Admin session missing or expired
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Trip not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: State conflict or forbidden operation for this trip state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /mta/trips/{id}/payment-breakdown:
+    get:
+      operationId: getMtaTripPaymentBreakdown
+      tags:
+        - mta-trips
+      summary: Get the calculated payment breakdown for one MTA trip
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: number
+      responses:
+        "200":
+          description: Payment breakdown
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentBreakdown"
+        "401":
+          description: Admin session missing or expired
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Trip not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /mta/trips/{id}/payment:
+    patch:
+      operationId: updateMtaTripPayment
+      tags:
+        - mta-trips
+      summary: Override the Rate or Copay for one MTA trip
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: number
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MtaTripPaymentUpdate"
+      responses:
+        "200":
+          description: Updated MTA trip
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MtaTrip"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Admin session missing or expired
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Only administrator/financial_manager may edit payments
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        "409":
+          description: State conflict or forbidden operation for this trip state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /mta/trips/{id}/assign:
+    post:
+      operationId: assignDriverToTrip
+      tags:
+        - mta-trips
+      summary: Manually assign a driver to a trip
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: number
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DriverAssignment"
+      responses:
+        "200":
+          description: Driver assigned successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MtaTrip"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Admin session missing or expired
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Trip or driver not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: State conflict or forbidden operation for this trip state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+      description: Only pending_match/offered. driver_id is internal driver.id, while
+        returned assignedDriverId is driver.externalDriverId. Success books
+        locally; broker confirmation runs separately. No replacement after
+        booked and no Idempotency-Key.
+  /mta/drivers:
+    get:
+      operationId: listMtaDrivers
+      tags:
+        - mta-drivers
+      summary: List AT drivers
+      parameters:
+        - in: query
+          name: available
+          schema:
+            type: boolean
+          description: Filter to only available drivers
+        - in: query
+          name: online
+          schema:
+            type: boolean
+          description: Filter to only online drivers
+        - in: query
+          name: appConnected
+          schema:
+            type: boolean
+          description: Return only drivers who currently consent to MTA in the driver app
+      responses:
+        "200":
+          description: List of AT drivers
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MtaDriver"
+        "401":
+          description: Admin session missing or expired
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    post:
+      operationId: registerMtaDriver
+      tags:
+        - mta-drivers
+      summary: Register an AT driver in the MTA system
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MtaDriverInput"
+      responses:
+        "201":
+          description: Driver registered
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MtaDriver"
+        "400":
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Admin session missing or expired
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /mta/drivers/{id}:
+    get:
+      operationId: getMtaDriver
+      tags:
+        - mta-drivers
+      summary: Get a single driver
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: number
+      responses:
+        "200":
+          description: Driver details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MtaDriver"
+        "401":
+          description: Admin session missing or expired
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Driver not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    patch:
+      operationId: updateMtaDriver
+      tags:
+        - mta-drivers
+      summary: Update driver info or availability
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: number
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MtaDriverUpdate"
+      responses:
+        "200":
+          description: Updated driver
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MtaDriver"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Admin session missing or expired
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Driver not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /mta/drivers/{id}/location:
+    patch:
+      operationId: updateDriverLocation
+      tags:
+        - mta-drivers
+      summary: Update driver real-time location
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: number
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DriverLocationUpdate"
+      responses:
+        "200":
+          description: Location updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MtaDriver"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Admin session missing or expired
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Driver not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /mta/drivers/nearby:
+    post:
+      operationId: findNearbyDrivers
+      tags:
+        - mta-drivers
+      summary: Find available drivers near a location
+      description: Returns available drivers within the specified radius (default 2
+        miles). Automatic trip matching always uses 2 miles.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NearbySearchInput"
+      responses:
+        "200":
+          description: Nearby available drivers with distance
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/NearbyDriver"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Admin session missing or expired
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /auth/login:
+    post:
+      operationId: crmSessionLogin
+      security: []
+      summary: Open a password-authenticated admin-panel session
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                password:
+                  type: string
+                  format: password
+                  writeOnly: true
+              required:
+                - password
+      responses:
+        "200":
+          description: Session opened; save Set-Cookie
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+              description: Contains connect.sid; confidential
+        "400":
+          description: Password required
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        "401":
+          description: Invalid password
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        "500":
+          description: Auth configuration/session error
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /auth/me:
+    get:
+      operationId: crmSessionMe
+      summary: Check the current session and role
+      responses:
+        "200":
+          description: Authenticated identity
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /auth/logout:
+    post:
+      operationId: crmSessionLogout
+      summary: Destroy session
+      responses:
+        "200":
+          description: Session destroyed
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /mta/trips/{id}/rematch:
+    post:
+      operationId: crmRematchTrip
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      summary: Requeue a pending_match/offered trip and clear its current offer
+      responses:
+        "200":
+          description: Trip requeued; matching is asynchronous
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        "400":
+          description: Invalid ID or status
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        "401":
+          description: Admin session missing or expired
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Trip not found
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        "409":
+          description: Concurrent state change
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+components:
+  securitySchemes:
+    adminSession:
+      type: apiKey
+      in: cookie
+      name: connect.sid
+      description: Obtained via POST /auth/login. A signed session cookie, not a CRM
+        API key. Keep in protected server-side cookie jar. Session may disappear
+        on server restart.
+  schemas:
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+      required:
+        - status
+    MtaTrip:
+      type: object
+      properties:
+        id:
+          type: number
+          description: Persistent internal ID in this database; environments have
+            different IDs.
+        brokerTripId:
+          type: string
+        broker:
+          type: string
+        brokerData:
+          type:
+            - object
+            - "null"
+          additionalProperties: true
+          description: Latest sanitized complete trip payload per source. Included only in
+            administrator detail responses, not lists or driver offers. Null for
+            legacy trips or other roles.
+        status:
+          type: string
+        pickupLat:
+          type: string
+        pickupLng:
+          type: string
+        pickupAddress:
+          type: string
+        dropoffLat:
+          type: string
+        dropoffLng:
+          type: string
+        dropoffAddress:
+          type: string
+        passengerName:
+          type: string
+        passengerPhone:
+          type: string
+        scheduledTime:
+          type:
+            - string
+            - "null"
+        insuranceType:
+          type: string
+        assignedDriverId:
+          type:
+            - string
+            - "null"
+          description: External driver ID; join to MtaDriver.externalDriverId. Assign
+            requires internal numeric driver.id.
+        assignedDriverName:
+          type:
+            - string
+            - "null"
+        assignedDriverVehicle:
+          type:
+            - string
+            - "null"
+        atOrderId:
+          type:
+            - string
+            - "null"
+        etaMinutes:
+          type:
+            - string
+            - "null"
+        fareCents:
+          type:
+            - number
+            - "null"
+          description: Broker fare in cents (e.g. 2226 = $22.26)
+        copayCents:
+          type:
+            - number
+            - "null"
+          description: Passenger cash Copay in cents; legacy null values are treated as zero
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+        partnerConfirmationStatus:
+          type:
+            - string
+            - "null"
+          description: Workspace implementation field; confirm availability on deployed
+            build. Local booked does not imply confirmed by broker.
+          enum:
+            - pending
+            - confirmed
+            - failed
+            - outcome_unknown
+            - not_applicable
+            - null
+        partnerConfirmationError:
+          type:
+            - string
+            - "null"
+          description: Workspace implementation field; confirm availability on deployed
+            build. Local booked does not imply confirmed by broker.
+        partnerConfirmationAttemptedAt:
+          type:
+            - string
+            - "null"
+          description: Workspace implementation field; confirm availability on deployed
+            build. Local booked does not imply confirmed by broker.
+      required:
+        - id
+        - brokerTripId
+        - broker
+        - status
+        - pickupLat
+        - pickupLng
+        - pickupAddress
+        - dropoffLat
+        - dropoffLng
+        - dropoffAddress
+        - passengerName
+        - passengerPhone
+        - insuranceType
+        - createdAt
+        - updatedAt
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
+    TripStatusUpdate:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+            - offered
+            - booked
+            - driver_arrived
+            - trip_started
+            - trip_completed
+            - cancelled
+        total_fare_cents:
+          type:
+            - number
+            - "null"
+          description: Optional commission calculation amount on completion; omission can
+            use the saved fare.
+        driver_id:
+          type:
+            - number
+            - "null"
+          description: Required when an offered trip is accepted; must identify the driver
+            who received the offer
+      required:
+        - status
+    PaymentBreakdown:
+      type: object
+      properties:
+        tripId:
+          type: number
+        brokerTripId:
+          type: string
+        broker:
+          type: string
+        rateCents:
+          type: number
+        copayCents:
+          type:
+            - number
+            - "null"
+        totalFareCents:
+          type: number
+        commissionRateBps:
+          type:
+            - number
+            - "null"
+        commissionCents:
+          type:
+            - number
+            - "null"
+        driverPayoutCents:
+          type:
+            - number
+            - "null"
+      required:
+        - tripId
+        - brokerTripId
+        - broker
+        - rateCents
+        - copayCents
+        - totalFareCents
+        - commissionRateBps
+        - commissionCents
+        - driverPayoutCents
+    MtaTripPaymentUpdate:
+      type: object
+      properties:
+        rate_cents:
+          type: number
+          minimum: 0
+        copay_cents:
+          type: number
+          minimum: 0
+    DriverAssignment:
+      type: object
+      properties:
+        driver_id:
+          type: number
+        at_order_id:
+          type:
+            - string
+            - "null"
+        eta_minutes:
+          type:
+            - number
+            - "null"
+      required:
+        - driver_id
+    MtaDriver:
+      type: object
+      properties:
+        id:
+          type: number
+          description: Internal numeric driver ID, used in assign driver_id and
+            driver-detail URLs.
+        externalDriverId:
+          type: string
+          description: External Core driver ID; matches trip.assignedDriverId.
+        name:
+          type: string
+        phone:
+          type: string
+        vehicle:
+          type: string
+        licensePlate:
+          type:
+            - string
+            - "null"
+        tlcLicenseNumber:
+          type:
+            - string
+            - "null"
+        lat:
+          type:
+            - string
+            - "null"
+        lng:
+          type:
+            - string
+            - "null"
+        isAvailable:
+          type: boolean
+        isOnline:
+          type: boolean
+        mtaConsentAccepted:
+          type: boolean
+        mtaConsentVersion:
+          type:
+            - string
+            - "null"
+        mtaConsentAcceptedAt:
+          type:
+            - string
+            - "null"
+        mtaConsentRevokedAt:
+          type:
+            - string
+            - "null"
+        coreDocsReady:
+          type: boolean
+        coreDocsUpdatedAt:
+          type:
+            - string
+            - "null"
+        activeOfferTripId:
+          type:
+            - number
+            - "null"
+        offerExpiresAt:
+          type:
+            - string
+            - "null"
+        activeTripId:
+          type:
+            - number
+            - "null"
+        pushEndpoint:
+          type:
+            - string
+            - "null"
+          description: Internal field; may contain sensitive push information. Do not
+            consume, forward or log it in CRM.
+        locationUpdatedAt:
+          type:
+            - string
+            - "null"
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+      required:
+        - id
+        - externalDriverId
+        - name
+        - phone
+        - vehicle
+        - isAvailable
+        - isOnline
+        - mtaConsentAccepted
+        - coreDocsReady
+        - createdAt
+        - updatedAt
+    MtaDriverInput:
+      type: object
+      properties:
+        externalDriverId:
+          type: string
+        name:
+          type: string
+        phone:
+          type: string
+        vehicle:
+          type: string
+        licensePlate:
+          type: string
+        tlcLicenseNumber:
+          type: string
+        pushEndpoint:
+          type: string
+      required:
+        - externalDriverId
+        - name
+        - phone
+        - vehicle
+    MtaDriverUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        phone:
+          type: string
+        vehicle:
+          type: string
+        licensePlate:
+          type: string
+        tlcLicenseNumber:
+          type: string
+        isAvailable:
+          type: boolean
+        isOnline:
+          type: boolean
+        pushEndpoint:
+          type: string
+    DriverLocationUpdate:
+      type: object
+      properties:
+        lat:
+          type: number
+        lng:
+          type: number
+        is_available:
+          type: boolean
+        is_online:
+          type: boolean
+      required:
+        - lat
+        - lng
+    NearbySearchInput:
+      type: object
+      properties:
+        lat:
+          type: number
+        lng:
+          type: number
+        radius_miles:
+          type: number
+          exclusiveMinimum: 0
+          default: 2
+      required:
+        - lat
+        - lng
+    NearbyDriver:
+      type: object
+      properties:
+        id:
+          type: number
+        externalDriverId:
+          type: string
+        name:
+          type: string
+        vehicle:
+          type: string
+        lat:
+          type:
+            - string
+            - "null"
+        lng:
+          type:
+            - string
+            - "null"
+        distanceMiles:
+          type: number
+      required:
+        - id
+        - externalDriverId
+        - name
+        - vehicle
+        - distanceMiles

@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Accessible Transit — Sentry GPS Integration and Follow-up Questions</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#edf1f5;color:#182635;font:14px/1.43 Arial,sans-serif}
+main{max-width:850px;margin:28px auto;background:white;padding:40px 44px}
+.eyebrow{font-size:11px;color:#43617e;text-transform:uppercase;letter-spacing:1px;font-weight:bold}
+h1{font-size:26px;line-height:1.2;margin:10px 0 12px;color:#132f4c}
+h2{font-size:16px;line-height:1.3;margin:19px 0 7px;color:#132f4c}
+.meta{font-size:12px;color:#46586b;border-bottom:1px solid #cdd7e0;padding-bottom:12px}
+p{margin:8px 0}
+.flow{background:#eff5fa;border-left:3px solid #235b8a;padding:10px 12px;margin:12px 0;font-weight:bold}
+ol{padding-left:22px;margin:7px 0}li{padding-left:3px;margin:10px 0}
+code{font:11px/1.4 "Courier New",monospace;overflow-wrap:anywhere}
+.small{font-size:11px;color:#4b5e70}
+.footer{border-top:1px solid #cdd7e0;margin-top:18px;padding-top:8px;font-size:10px;color:#516578}
+@page{size:A4;margin:16mm}
+@media print{
+ body{background:white;font-size:10pt;line-height:1.3}
+ main{margin:0;padding:0;max-width:none}h1{font-size:20pt}
+ h2{font-size:12pt;break-after:avoid}.meta{font-size:9pt}
+ code{font-size:8.5pt}.small{font-size:8pt}
+ li{margin:8px 0;break-inside:avoid}.flow{break-inside:avoid}
+}
+@media(max-width:600px){main{margin:0;padding:24px 18px}}
+</style>
+</head>
+<body><main>
+<div class="eyebrow">Accessible Transit · Sentry Integration Team</div>
+<h1>Driver App GPS Integration<br>and Remaining Clarifications</h1>
+<div class="meta"><strong>To:</strong> Sentry Integration Team &nbsp;|&nbsp;
+<strong>Date:</strong> October 12, 2026<br>
+<strong>Company:</strong> Accessible Transit (TP ID 9) &nbsp;|&nbsp; <strong>Scope:</strong> Sentry sandbox</div>
+
+<p>Dear Sentry Integration Team,</p>
+<p>Thank you for your answers. We would like our drivers to use our own driver application
+while Sentry continues to display their location and trip progress in your monitoring system.</p>
+
+<h2>Proposed GPS data flow</h2>
+<div class="flow">AT driver app → AT dispatch backend → Sentry location requests → Sentry dashboard</div>
+<p>Our backend would provide actual GPS measurements and their original capture timestamps,
+using the driver/vehicle identifiers required by your contract. Sentry could retrieve them through:</p>
+<p><code>GET /api/sentry/v4/vehicle-location?license_plate_number=…</code><br>
+<code>GET /api/sentry/v4/fleet-locations</code></p>
+<p>Broker credentials remain on our backend, not in the mobile app. The callback host and
+authentication will be coordinated securely with your team.</p>
+<p class="small">The six callbacks have passed local/manual checks; live GPS from our app and
+end-to-end visibility in Sentry have not yet been jointly validated.</p>
+
+<h2>Please clarify these remaining points</h2>
+<ol>
+<li><strong>Approval of our app.</strong> Can our app be approved as the GPS and trip-status
+source instead of a Sentry-required driver app, or must both apps remain in use?
+What additional certification or mobile tracking requirements apply?</li>
+<li><strong>GPS and payment.</strong> Please confirm your polling interval, maximum acceptable
+GPS age for payment approval, and handling of missing/stale GPS. During testing, how can
+we verify that Sentry displays the correct driver and vehicle using our location feed?</li>
+<li><strong>API authentication.</strong> We acknowledge that API and portal credentials differ
+and sandbox access is enabled. Our last Basic-auth requests to
+<code>/rest/transportation_provider_facade/v4.0/drivers.json</code> and
+<code>vehicles.json</code> returned 401. Please help us securely identify the supplied
+API credential pair and confirm any username-format or additional access requirements.
+We are not requesting a credential replacement.</li>
+<li><strong>Processed versus Accepted.</strong> Your reply says retries stop after Accepted
+or Rejected, but the published Send Trip specification also mentions Processed
+(<code>trip_processing_status_id = 0</code>). Does Processed stop delivery of that revision,
+with business acceptance submitted separately? Please confirm retry timing and limits.</li>
+<li><strong>Shifts and MTA reporting.</strong> We understand
+<code>routing_criterion</code> represents preferred NY boroughs. Please confirm its allowed
+values and what <code>end_timestamp</code> should represent for an active shift.
+Please also point us to the exact copay/<code>collected_fare</code> units and reporting rules.</li>
+</ol>
+<p>We will preserve the last received <code>last_modified_at</code> and treat
+<code>assignment_type_code = null</code> as loss of trip ownership. Once access is resolved,
+we can create synthetic sandbox records, coordinate their approval, and verify GPS and
+trip updates together in the existing Slack chat.</p>
+<p>Thank you,<br><strong>Accessible Transit Integration Team</strong></p>
+<div class="footer">Sentry-specific technical follow-up · No secrets or real passenger data · No production switch requested</div>
+</main></body>
+</html>

@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "AT & MTA Admin Panel"
+description = "Admin dashboard for Accessible Transit (AT) dispatchers to manage MTA/insurance broker trips (TripLink, MyLe), driver matching, broker webhooks, and financial commissions. Three sections: MTA Trips, Brokers & Matching, Finance."
+version = "1.0.0"
+id = "artifacts/at-mta-admin"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 18827
+
+[services.development]
+run = "pnpm --filter @workspace/at-mta-admin run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/at-mta-admin", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/at-mta-admin/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "18827"
+BASE_PATH = "/"
