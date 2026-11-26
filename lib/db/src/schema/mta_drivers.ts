@@ -26,6 +26,8 @@ export const mtaDriversTable = pgTable("mta_drivers", {
   // Availability
   isAvailable: boolean("is_available").notNull().default(false),
   isOnline: boolean("is_online").notNull().default(false),
+  // Written by the availability trigger, never by mobile/admin request bodies.
+  dutyOfflineSince: timestamp("duty_offline_since", { withTimezone: true }),
   // MTA driver-app participation requires an explicit, versioned consent.
   mtaConsentAccepted: boolean("mta_consent_accepted").notNull().default(false),
   mtaConsentVersion: text("mta_consent_version"),
@@ -60,6 +62,7 @@ export const insertMtaDriverSchema = createInsertSchema(mtaDriversTable).omit({
   id: true,
   createdAt: true,
   updatedAt: true,
+  dutyOfflineSince: true,
 });
 export type InsertMtaDriver = z.infer<typeof insertMtaDriverSchema>;
 export type MtaDriver = typeof mtaDriversTable.$inferSelect;

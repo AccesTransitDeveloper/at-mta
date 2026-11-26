@@ -1,3 +1,4 @@
+export * from "./mta_duty_intervals";
 export * from "./mta_trips";
 export * from "./mta_drivers";
 export * from "./mta_commissions";

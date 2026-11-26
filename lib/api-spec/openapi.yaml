@@ -22,6 +22,42 @@ tags:
     description: Commission tracking
 
 paths:
+  /internal/driving-time/history:
+    post:
+      operationId: getInternalDrivingTimeHistory
+      tags: [internal-driving-time]
+      security: [{ DutySignature: [], DutyTimestamp: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DriverDutyInput" }
+      responses:
+        "200":
+          description: Server-authenticated passenger intervals and availability; never cached.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DriverDutyHistory" }
+        "401": { description: "Invalid, altered, missing or expired service signature" }
+        "503": { description: Unconfigured synchronization or unreconciled historical passenger time }
+  /internal/driving-time/waybill:
+    post:
+      operationId: getInternalDrivingTimeWaybill
+      tags: [internal-driving-time]
+      security: [{ DutySignature: [], DutyTimestamp: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DriverDutyInput" }
+      responses:
+        "200":
+          description: Minimal historical snapshots for this Core driver only.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DriverDutyWaybill" }
+        "401": { description: Invalid or expired service signature }
+        "503": { description: Synchronization not configured }
   /mta/drivers/{id}/tax/1099-nec/{year}:
     parameters:
       - { in: path, name: id, required: true, schema: { type: integer, minimum: 1 } }
@@ -1039,6 +1075,16 @@ paths:
 
 components:
   securitySchemes:
+    DutySignature:
+      type: apiKey
+      in: header
+      name: X-AT-Duty-Signature
+      description: HMAC-SHA256 v1 proof; server-only shared secret never sent to mobile.
+    DutyTimestamp:
+      type: apiKey
+      in: header
+      name: X-AT-Duty-Time
+      description: Signed Unix milliseconds; 30-second clock-skew window.
     SentryV4CallbackKey:
       type: apiKey
       in: query
@@ -1049,6 +1095,85 @@ components:
       scheme: bearer
       bearerFormat: JWT
   schemas:
+    DriverDutyInput:
+      type: object
+      additionalProperties: false
+      required: [driverId]
+      properties:
+        driverId: { type: string, pattern: "^[a-f0-9]{24}$" }
+    PassengerDutyEvent:
+      type: object
+      required: [status, time]
+      properties:
+        status: { type: integer, enum: [50, 70] }
+        time: { type: number, minimum: 0 }
+    PassengerDutyTrip:
+      type: object
+      required: [id, status, timeline]
+      properties:
+        id: { type: string, pattern: "^mta:[0-9]+$" }
+        status: { type: integer, enum: [50, 70] }
+        timeline:
+          type: array
+          minItems: 1
+          maxItems: 2
+          items: { $ref: "#/components/schemas/PassengerDutyEvent" }
+    DriverDutyHistory:
+      type: object
+      required: [protocolVersion, driverId, serverTime, registered, online, hasAcceptedTrip, offlineSince, trips]
+      properties:
+        protocolVersion: { type: integer, enum: [1] }
+        driverId: { type: string }
+        serverTime: { type: string, format: date-time }
+        registered: { type: boolean }
+        online: { type: boolean }
+        hasAcceptedTrip: { type: boolean }
+        offlineSince: { type: [string, "null"], format: date-time }
+        trips:
+          type: array
+          items: { $ref: "#/components/schemas/PassengerDutyTrip" }
+    DutyWaybillTrip:
+      type: object
+      required: [_id, uniqueId, status, bookingTime, completedAt, timezone, customerDetail, pickupAddress, destinationAddresses, confirmedDriver]
+      properties:
+        _id: { type: string, pattern: "^mta:[0-9]+$" }
+        uniqueId: { type: string }
+        status: { type: integer, enum: [20, 50, 70] }
+        bookingTime: { type: number }
+        completedAt: { type: number }
+        timezone: { type: string }
+        customerDetail:
+          type: object
+          properties:
+            name: { type: [string, "null"] }
+        pickupAddress:
+          $ref: "#/components/schemas/DutyWaybillAddress"
+        destinationAddresses:
+          type: array
+          items: { $ref: "#/components/schemas/DutyWaybillAddress" }
+        confirmedDriver:
+          type: object
+          properties:
+            name: { type: [string, "null"] }
+            drivingLicense: { type: [string, "null"] }
+            vehicleDetail:
+              type: object
+              properties:
+                plateNo: { type: [string, "null"] }
+    DutyWaybillAddress:
+      type: object
+      properties:
+        address: { type: [string, "null"] }
+    DriverDutyWaybill:
+      type: object
+      required: [protocolVersion, driverId, trips]
+      properties:
+        protocolVersion: { type: integer, enum: [1] }
+        driverId: { type: string }
+        trips:
+          type: array
+          maxItems: 2
+          items: { $ref: "#/components/schemas/DutyWaybillTrip" }
     Tax1099StateLine:
       type: object
       required: [state, payerStateNumber, withheld, income]

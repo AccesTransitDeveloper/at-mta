@@ -20,6 +20,7 @@ import {
   AssignDriverToTripBody,
 } from "@workspace/api-zod";
 import { notifyBroker } from "../../services/mta/brokerNotifier.js";
+import { dutyAllowsRoute } from "../../services/mta/drivingTime.js";
 import {
   createPendingCommission,
   autoCalculateOnTripComplete,
@@ -521,6 +522,12 @@ router.patch("/mta/trips/:id/status", async (req, res): Promise<void> => {
       return;
     }
 
+    const [dutyDriver] = await db.select({ externalDriverId: mtaDriversTable.externalDriverId })
+      .from(mtaDriversTable).where(eq(mtaDriversTable.id, driverId)).limit(1);
+    if (!dutyDriver || !(await dutyAllowsRoute(res, dutyDriver.externalDriverId))) {
+      if (!dutyDriver) res.status(404).json({ error: "Driver not found" });
+      return;
+    }
     const acceptanceTime = new Date();
     const [offeredDriver] = await db
       .select({

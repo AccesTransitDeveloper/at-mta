@@ -8,6 +8,81 @@
 import * as zod from 'zod/v4';
 
 
+export const getInternalDrivingTimeHistoryBodyDriverIdRegExp = new RegExp('^[a-f0-9]{24}$');
+
+
+export const GetInternalDrivingTimeHistoryBody = zod.object({
+  "driverId": zod.string().regex(getInternalDrivingTimeHistoryBodyDriverIdRegExp)
+})
+
+export const getInternalDrivingTimeHistoryResponseTripsItemIdRegExp = new RegExp('^mta:[0-9]+$');
+export const getInternalDrivingTimeHistoryResponseTripsItemTimelineItemTimeMin = 0;
+
+export const getInternalDrivingTimeHistoryResponseTripsItemTimelineMax = 2;
+
+
+
+export const GetInternalDrivingTimeHistoryResponse = zod.object({
+  "protocolVersion": zod.literal(1),
+  "driverId": zod.string(),
+  "serverTime": zod.coerce.date(),
+  "registered": zod.boolean(),
+  "online": zod.boolean(),
+  "hasAcceptedTrip": zod.boolean(),
+  "offlineSince": zod.coerce.date().nullable(),
+  "trips": zod.array(zod.object({
+  "id": zod.string().regex(getInternalDrivingTimeHistoryResponseTripsItemIdRegExp),
+  "status": zod.union([zod.literal(50),zod.literal(70)]),
+  "timeline": zod.array(zod.object({
+  "status": zod.union([zod.literal(50),zod.literal(70)]),
+  "time": zod.number().min(getInternalDrivingTimeHistoryResponseTripsItemTimelineItemTimeMin)
+})).min(1).max(getInternalDrivingTimeHistoryResponseTripsItemTimelineMax)
+}))
+})
+
+
+export const getInternalDrivingTimeWaybillBodyDriverIdRegExp = new RegExp('^[a-f0-9]{24}$');
+
+
+export const GetInternalDrivingTimeWaybillBody = zod.object({
+  "driverId": zod.string().regex(getInternalDrivingTimeWaybillBodyDriverIdRegExp)
+})
+
+export const getInternalDrivingTimeWaybillResponseTripsItemIdRegExp = new RegExp('^mta:[0-9]+$');
+export const getInternalDrivingTimeWaybillResponseTripsMax = 2;
+
+
+
+export const GetInternalDrivingTimeWaybillResponse = zod.object({
+  "protocolVersion": zod.literal(1),
+  "driverId": zod.string(),
+  "trips": zod.array(zod.object({
+  "_id": zod.string().regex(getInternalDrivingTimeWaybillResponseTripsItemIdRegExp),
+  "uniqueId": zod.string(),
+  "status": zod.union([zod.literal(20),zod.literal(50),zod.literal(70)]),
+  "bookingTime": zod.number(),
+  "completedAt": zod.number(),
+  "timezone": zod.string(),
+  "customerDetail": zod.object({
+  "name": zod.string().nullish()
+}),
+  "pickupAddress": zod.object({
+  "address": zod.string().nullish()
+}),
+  "destinationAddresses": zod.array(zod.object({
+  "address": zod.string().nullish()
+})),
+  "confirmedDriver": zod.object({
+  "name": zod.string().nullish(),
+  "drivingLicense": zod.string().nullish(),
+  "vehicleDetail": zod.object({
+  "plateNo": zod.string().nullish()
+}).optional()
+})
+})).max(getInternalDrivingTimeWaybillResponseTripsMax)
+})
+
+
 
 
 

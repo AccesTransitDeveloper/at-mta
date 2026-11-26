@@ -1,3 +1,4 @@
+import { enforceMtaDuty } from "./drivingTime.js";
 /**
  * Retry Queue for Unmatched MTA Trips
  *
@@ -247,6 +248,12 @@ async function runScan(): Promise<void> {
  * Call once from server startup (index.ts).
  */
 export function startRetryQueue(): void {
+  const enforce = () => {
+    void enforceMtaDuty().catch(() =>
+      logger.warn({ code: "AT_DRIVING_TIME_UNAVAILABLE" }, "MTA duty worker will retry"));
+  };
+  enforce();
+  setInterval(enforce, 30_000);
   logger.info(
     {
       intervalMs: RETRY_INTERVAL_MS,

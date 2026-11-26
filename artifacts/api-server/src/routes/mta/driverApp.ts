@@ -12,6 +12,7 @@ import { createPendingCommission } from "../../services/mta/commissionService.js
 import { bookTripOnTripLink } from "../../services/mta/triplinkBooking.js";
 import { acceptRide as myleAcceptRide } from "../../services/mta/myleClient.js";
 import { startMatchingFlow } from "../../services/mta/matchingEngine.js";
+import { dutyAllowsRoute } from "../../services/mta/drivingTime.js";
 import {
   calculatePaymentBreakdown,
   getCommissionRateBps,
@@ -541,6 +542,7 @@ router.post("/mta/driver-app/location", async (req, res): Promise<void> => {
       mtaConsentAccepted: mtaDriversTable.mtaConsentAccepted,
       coreDocsReady: mtaDriversTable.coreDocsReady,
       coreDocsUpdatedAt: mtaDriversTable.coreDocsUpdatedAt,
+      activeTripId: mtaDriversTable.activeTripId,
     })
     .from(mtaDriversTable)
     .where(eq(mtaDriversTable.externalDriverId, identity.externalDriverId))
@@ -549,6 +551,9 @@ router.post("/mta/driver-app/location", async (req, res): Promise<void> => {
     res.status(403).json({ error: "MTA consent is required before going online" });
     return;
   }
+  // Do not stop GPS or completion of an already accepted trip at the limit,
+  // including when Core is temporarily unavailable.
+  if (existing.activeTripId === null && !(await dutyAllowsRoute(res, identity.externalDriverId))) return;
   if (
     parsed.data.available
     && (
@@ -569,7 +574,8 @@ router.post("/mta/driver-app/location", async (req, res): Promise<void> => {
       lng: String(parsed.data.lng),
       locationUpdatedAt: now,
       isOnline: parsed.data.online,
-      isAvailable: parsed.data.online && parsed.data.available,
+      isAvailable: sql<boolean>`${parsed.data.available} AND ${mtaDriversTable.activeTripId} IS NULL
+        AND ${mtaDriversTable.activeOfferTripId} IS NULL`,
     })
     .where(
       and(
@@ -608,6 +614,7 @@ router.post("/mta/driver-app/location", async (req, res): Promise<void> => {
 });
 
 router.get("/mta/driver-app/offers", async (_req, res): Promise<void> => {
+  if (!(await dutyAllowsRoute(res, identityFromResponse(res).externalDriverId))) return;
   const identity = identityFromResponse(res);
   const now = new Date();
   const [offer] = await db
@@ -735,6 +742,8 @@ router.post("/mta/driver-app/offers/:tripId/accept", async (req, res): Promise<v
     res.status(404).json({ error: "Offer not found" });
     return;
   }
+  // Existing accepted-trip idempotency above remains usable at the limit.
+  if (!(await dutyAllowsRoute(res, identity.externalDriverId))) return;
   if (
     !driver.coreDocsReady
     || !driver.coreDocsUpdatedAt

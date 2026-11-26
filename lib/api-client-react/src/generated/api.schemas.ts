@@ -5,6 +5,123 @@
  * MTA Integration Service API
  * OpenAPI spec version: 0.1.0
  */
+export interface DriverDutyInput {
+  /** @pattern ^[a-f0-9]{24}$ */
+  driverId: string;
+}
+
+export type PassengerDutyEventStatus = typeof PassengerDutyEventStatus[keyof typeof PassengerDutyEventStatus];
+
+
+export const PassengerDutyEventStatus = {
+  NUMBER_50: 50,
+  NUMBER_70: 70,
+} as const;
+
+export interface PassengerDutyEvent {
+  status: PassengerDutyEventStatus;
+  /** @minimum 0 */
+  time: number;
+}
+
+export type PassengerDutyTripStatus = typeof PassengerDutyTripStatus[keyof typeof PassengerDutyTripStatus];
+
+
+export const PassengerDutyTripStatus = {
+  NUMBER_50: 50,
+  NUMBER_70: 70,
+} as const;
+
+export interface PassengerDutyTrip {
+  /** @pattern ^mta:[0-9]+$ */
+  id: string;
+  status: PassengerDutyTripStatus;
+  /**
+     * @minItems 1
+     * @maxItems 2
+     */
+  timeline: PassengerDutyEvent[];
+}
+
+export type DriverDutyHistoryProtocolVersion = typeof DriverDutyHistoryProtocolVersion[keyof typeof DriverDutyHistoryProtocolVersion];
+
+
+export const DriverDutyHistoryProtocolVersion = {
+  NUMBER_1: 1,
+} as const;
+
+export interface DriverDutyHistory {
+  protocolVersion: DriverDutyHistoryProtocolVersion;
+  driverId: string;
+  serverTime: string;
+  registered: boolean;
+  online: boolean;
+  hasAcceptedTrip: boolean;
+  /** @nullable */
+  offlineSince: string | null;
+  trips: PassengerDutyTrip[];
+}
+
+export type DutyWaybillTripStatus = typeof DutyWaybillTripStatus[keyof typeof DutyWaybillTripStatus];
+
+
+export const DutyWaybillTripStatus = {
+  NUMBER_20: 20,
+  NUMBER_50: 50,
+  NUMBER_70: 70,
+} as const;
+
+export type DutyWaybillTripCustomerDetail = {
+  /** @nullable */
+  name?: string | null;
+};
+
+export type DutyWaybillTripConfirmedDriverVehicleDetail = {
+  /** @nullable */
+  plateNo?: string | null;
+};
+
+export type DutyWaybillTripConfirmedDriver = {
+  /** @nullable */
+  name?: string | null;
+  /** @nullable */
+  drivingLicense?: string | null;
+  vehicleDetail?: DutyWaybillTripConfirmedDriverVehicleDetail;
+};
+
+export interface DutyWaybillAddress {
+  /** @nullable */
+  address?: string | null;
+}
+
+export interface DutyWaybillTrip {
+  /** @pattern ^mta:[0-9]+$ */
+  _id: string;
+  uniqueId: string;
+  status: DutyWaybillTripStatus;
+  bookingTime: number;
+  completedAt: number;
+  timezone: string;
+  customerDetail: DutyWaybillTripCustomerDetail;
+  pickupAddress: DutyWaybillAddress;
+  destinationAddresses: DutyWaybillAddress[];
+  confirmedDriver: DutyWaybillTripConfirmedDriver;
+}
+
+export type DriverDutyWaybillProtocolVersion = typeof DriverDutyWaybillProtocolVersion[keyof typeof DriverDutyWaybillProtocolVersion];
+
+
+export const DriverDutyWaybillProtocolVersion = {
+  NUMBER_1: 1,
+} as const;
+
+export interface DriverDutyWaybill {
+  protocolVersion: DriverDutyWaybillProtocolVersion;
+  driverId: string;
+  /** @maxItems 2 */
+  trips: DutyWaybillTrip[];
+}
+
 export interface Tax1099StateLine {
   /** @maxLength 2 */
   state: string;

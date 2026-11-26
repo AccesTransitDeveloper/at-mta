@@ -31,6 +31,9 @@ import type {
   DriverAppOffers,
   DriverAppStatus,
   DriverAssignment,
+  DriverDutyHistory,
+  DriverDutyInput,
+  DriverDutyWaybill,
   DriverLocationUpdate,
   ErrorResponse,
   ExportMtaFinanceBreakdownParams,
@@ -94,6 +97,136 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getGetInternalDrivingTimeHistoryUrl = () => {
+
+
+
+
+  return `/api/internal/driving-time/history`
+}
+
+export const getInternalDrivingTimeHistory = async (driverDutyInput: DriverDutyInput, options?: Parameters<typeof customFetch>[1]): Promise<DriverDutyHistory> => {
+
+  return customFetch<DriverDutyHistory>(getGetInternalDrivingTimeHistoryUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(driverDutyInput)
+  }
+);}
+
+
+
+
+
+export const getGetInternalDrivingTimeHistoryMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof getInternalDrivingTimeHistory>>, TError,{data: BodyType<DriverDutyInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof getInternalDrivingTimeHistory>>, TError,{data: BodyType<DriverDutyInput>}, TContext> => {
+
+const mutationKey = ['getInternalDrivingTimeHistory'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof getInternalDrivingTimeHistory>>, {data: BodyType<DriverDutyInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  getInternalDrivingTimeHistory(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type GetInternalDrivingTimeHistoryMutationResult = NonNullable<Awaited<ReturnType<typeof getInternalDrivingTimeHistory>>>
+    export type GetInternalDrivingTimeHistoryMutationBody = BodyType<DriverDutyInput>
+    export type GetInternalDrivingTimeHistoryMutationError = ErrorType<void>
+
+    export const useGetInternalDrivingTimeHistory = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof getInternalDrivingTimeHistory>>, TError,{data: BodyType<DriverDutyInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof getInternalDrivingTimeHistory>>,
+        TError,
+        {data: BodyType<DriverDutyInput>},
+        TContext
+      > => {
+      return useMutation(getGetInternalDrivingTimeHistoryMutationOptions(options));
+    }
+
+export const getGetInternalDrivingTimeWaybillUrl = () => {
+
+
+
+
+  return `/api/internal/driving-time/waybill`
+}
+
+export const getInternalDrivingTimeWaybill = async (driverDutyInput: DriverDutyInput, options?: Parameters<typeof customFetch>[1]): Promise<DriverDutyWaybill> => {
+
+  return customFetch<DriverDutyWaybill>(getGetInternalDrivingTimeWaybillUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(driverDutyInput)
+  }
+);}
+
+
+
+
+
+export const getGetInternalDrivingTimeWaybillMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof getInternalDrivingTimeWaybill>>, TError,{data: BodyType<DriverDutyInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof getInternalDrivingTimeWaybill>>, TError,{data: BodyType<DriverDutyInput>}, TContext> => {
+
+const mutationKey = ['getInternalDrivingTimeWaybill'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof getInternalDrivingTimeWaybill>>, {data: BodyType<DriverDutyInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  getInternalDrivingTimeWaybill(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type GetInternalDrivingTimeWaybillMutationResult = NonNullable<Awaited<ReturnType<typeof getInternalDrivingTimeWaybill>>>
+    export type GetInternalDrivingTimeWaybillMutationBody = BodyType<DriverDutyInput>
+    export type GetInternalDrivingTimeWaybillMutationError = ErrorType<void>
+
+    export const useGetInternalDrivingTimeWaybill = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof getInternalDrivingTimeWaybill>>, TError,{data: BodyType<DriverDutyInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof getInternalDrivingTimeWaybill>>,
+        TError,
+        {data: BodyType<DriverDutyInput>},
+        TContext
+      > => {
+      return useMutation(getGetInternalDrivingTimeWaybillMutationOptions(options));
+    }
 
 export const getGetDriver1099Url = (id: number,
     year: 2025 | 2026,) => {

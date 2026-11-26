@@ -14,6 +14,7 @@ import { DEFAULT_MATCH_RADIUS_MILES, isWithinMatchingRadius } from "./matchingPo
 import { notifyDriverOfTrip } from "./driverNotifier.js";
 import { bookTripOnTripLink } from "./triplinkBooking.js";
 import { logger } from "../../lib/logger.js";
+import { dutyEligible, readCombinedDuty } from "./drivingTime.js";
 
 const OFFER_TIMEOUT_MS = 30_000; // 30 s per driver
 const LOCATION_MAX_AGE_MS = 2 * 60_000;
@@ -80,10 +81,15 @@ export async function findNearbyDrivers(
     .filter((d) => isWithinMatchingRadius(d.distanceMiles, radiusMiles))
     .sort((a, b) => a.distanceMiles - b.distanceMiles);
 
-  return withDistance;
+  return dutyEligible(withDistance);
 }
 
 async function reserveDriverForOffer(driverId: number, tripId: number): Promise<boolean> {
+  const [identity] = await db.select({ externalDriverId: mtaDriversTable.externalDriverId })
+    .from(mtaDriversTable).where(eq(mtaDriversTable.id, driverId)).limit(1);
+  if (!identity) return false;
+  try { if ((await readCombinedDuty(identity.externalDriverId)).blocked) return false; }
+  catch { return false; }
   const [reserved] = await db
     .update(mtaDriversTable)
     .set({

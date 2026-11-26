@@ -3,6 +3,7 @@ import healthRouter from "./health";
 import authRouter from "./auth.js";
 import mtaWebhookRouter from "./mta/webhook";
 import mtaDriverAppRouter from "./mta/driverApp";
+import mtaDrivingTimeRouter from "./mta/drivingTime.js";
 import mtaTripsRouter from "./mta/trips";
 import mtaDriversRouter from "./mta/drivers";
 import { createTax1099Router } from "./mta/tax1099.js";
@@ -28,6 +29,8 @@ router.use(sentryRouter);
 router.use(createSentryV4Router(sentryV4SandboxStore, () => sentryV4CallbackConfig(process.env)));
 // Driver app authenticates each request with the forwarded Core bearer token.
 router.use(mtaDriverAppRouter);
+// Separate HMAC-authenticated service boundary, not an admin/browser session.
+router.use(mtaDrivingTimeRouter);
 
 // All remaining /api routes require a valid admin session
 router.use(requireAuth);
