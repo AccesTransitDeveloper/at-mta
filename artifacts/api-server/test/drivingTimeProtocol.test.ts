@@ -31,7 +31,7 @@ test("Core unavailable, invalid or blocked responses never permit an offer", asy
       globalThis.fetch = async (_url, init) => {
         assert.deepEqual(JSON.parse(String(init?.body)), { driverId: id });
         return Response.json({ protocolVersion: 1, driverId: id,
-          data: { blocked, serverTime: new Date().toISOString() } });
+          data: { blocked, mtaDocumentsAllowed:true, serverTime: new Date().toISOString() } });
       };
       assert.equal((await readCombinedDuty(id)).blocked, blocked);
     }
@@ -43,11 +43,19 @@ test("Core unavailable, invalid or blocked responses never permit an offer", asy
     for (const blocked of [true, null]) {
       globalThis.fetch = async () => blocked === null ? new Response("", { status: 503 })
         : Response.json({ protocolVersion: 1, driverId: id,
-          data: { blocked: true, serverTime: new Date().toISOString() } });
+          data: { blocked: true, mtaDocumentsAllowed:true, serverTime: new Date().toISOString() } });
       let status: unknown;
       const res: any = { status(code: number) { status = code; return this; }, json() {} };
       assert.equal(await dutyAllowsRoute(res, id), false);
       assert.equal(status, blocked === null ? 503 : 403);
     }
   } finally { globalThis.fetch = original; }
+});
+test("provisional and renewal-restricted documents reject MTA even with hours remaining", async () => {
+  const original=globalThis.fetch;
+  try {
+    globalThis.fetch=async()=>Response.json({protocolVersion:1,driverId:id,
+      data:{blocked:false,mtaDocumentsAllowed:false,serverTime:new Date().toISOString()}});
+    assert.equal((await readCombinedDuty(id)).blocked,true);
+  } finally {globalThis.fetch=original;}
 });

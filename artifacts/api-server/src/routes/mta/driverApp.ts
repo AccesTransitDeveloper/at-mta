@@ -196,7 +196,10 @@ const authenticateCoreDriver: RequestHandler = async (req, res, next) => {
       cityStatus,
       vehicleStatus,
       vehicleDocumentStatus,
-      ready: documentStatus === CORE_DOCUMENT_STATUS_ACCEPTED
+      ready: isRecord(informationStatus.driverCompliance)
+        && (informationStatus.driverCompliance.managed === false ||
+          informationStatus.driverCompliance.mtaAllowed === true)
+        && documentStatus === CORE_DOCUMENT_STATUS_ACCEPTED
         && profileStatus === true
         && countryStatus === true
         && cityStatus === true

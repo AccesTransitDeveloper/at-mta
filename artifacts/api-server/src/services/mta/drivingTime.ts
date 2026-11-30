@@ -21,15 +21,16 @@ export async function readCombinedDuty(driverId: string) {
   if (!response.ok) throw new Error("Combined driving-time service unavailable");
   const payload = await response.json() as {
     protocolVersion?: number; driverId?: string;
-    data?: { blocked?: unknown; serverTime?: unknown };
+    data?: { blocked?: unknown; serverTime?: unknown; mtaDocumentsAllowed?: unknown };
   };
   if (payload.protocolVersion !== 1 || payload.driverId !== driverId
     || typeof payload.data?.blocked !== "boolean"
+    || typeof payload.data.mtaDocumentsAllowed !== "boolean"
     || typeof payload.data.serverTime !== "string"
     || !Number.isFinite(Date.parse(payload.data.serverTime))
     || Math.abs(Date.now() - Date.parse(payload.data.serverTime)) > 30_000)
     throw new Error("Invalid combined driving-time response");
-  return { blocked: payload.data.blocked };
+  return { blocked: payload.data.blocked || !payload.data.mtaDocumentsAllowed };
 }
 
 export async function dutyAllowsRoute(res: Response, driverId: string): Promise<boolean> {
@@ -37,7 +38,7 @@ export async function dutyAllowsRoute(res: Response, driverId: string): Promise<
     if (!(await readCombinedDuty(driverId)).blocked) return true;
     res.status(403).json({
       code: "AT_DRIVING_TIME_LIMIT",
-      error: "Passenger-time limit reached. Take 8 consecutive hours offline.",
+      error: "Driver documents or passenger-time rules do not allow new MTA trips. Check your document approval and driving time.",
     });
   } catch {
     res.status(503).json({
